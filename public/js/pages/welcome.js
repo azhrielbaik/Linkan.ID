@@ -509,7 +509,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================================
     if (!isTouchOnly && !prefersReducedMotion) {
         const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const scrambleLinks = document.querySelectorAll('.scramble-link');
+        const scrambleLinks = document.querySelectorAll('.scramble-link:not(.footer-link)');
 
         scrambleLinks.forEach((link) => {
             if (!link.dataset.value) {

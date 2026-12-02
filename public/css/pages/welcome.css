@@ -783,6 +783,30 @@ section {
     letter-spacing: 0.2px;
 }
 
+.hero-trust-microcopy {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding: 8px 13px;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 20px rgba(25, 30, 80, 0.12);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.1px;
+}
+
+.hero-trust-microcopy svg {
+    flex-shrink: 0;
+    color: #91E7DA;
+}
+
 /* ==========================================================================
    FEATURES SECTION
    ========================================================================== */
