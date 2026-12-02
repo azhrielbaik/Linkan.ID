@@ -634,10 +634,22 @@
             </div>
         </div>
 
-        @if(session('error'))
-            <div class="alert-box err">
-                <i class="fas fa-exclamation-circle" style="font-size: 15px;"></i>
-                <span>{{ session('error') }}</span>
+        @if(session('error') || $errors->any())
+            <div class="alert-box err" id="globalAlertBox" style="margin-bottom: 24px; border-left: 4px solid var(--danger);">
+                <i class="fas fa-exclamation-circle" style="font-size: 18px; flex-shrink: 0; align-self: flex-start; margin-top: 2px;"></i>
+                <div style="flex: 1;">
+                    @if(session('error'))
+                        <div style="font-weight: 700;">{{ session('error') }}</div>
+                    @endif
+                    @if($errors->any())
+                        <div style="font-weight: 700; margin-bottom: 4px;">Terdapat kendala pada formulir pengajuan:</div>
+                        <ul style="margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6;">
+                            @foreach($errors->all() as $err)
+                                <li>{{ $err }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
             </div>
         @endif
 
@@ -648,7 +660,75 @@
             @include('public.partials.dispute_step1')
 
             <!-- STEP 2: Rincian Kendala & Bukti Pendukung -->
-            @include('public.partials.dispute_step2')
+            <div class="glass-card" id="cardStep2" style="opacity: 0.55; pointer-events: none;">
+                <div class="card-header-row">
+                    <div class="card-header-icon icon-step2">
+                        <i class="fas fa-triangle-exclamation"></i>
+                    </div>
+                    <div class="card-header-text">
+                        <h3>Langkah 2: Rincian Kendala & Bukti Pendukung</h3>
+                        <p>Pilih kategori masalah dan jelaskan secara objektif kendala yang dialami.</p>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label">Nama Lengkap Pembeli <span class="req">*</span></label>
+                        <div class="input-wrapper">
+                            <input type="text" name="buyer_name" id="inp_buyer_name" class="form-control" 
+                                   value="{{ old('buyer_name') }}" required placeholder="Nama Anda">
+                            <i class="fas fa-user input-icon"></i>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label">No. WhatsApp Aktif (Opsional)</label>
+                        <div class="input-wrapper">
+                            <input type="text" name="buyer_phone" class="form-control" 
+                                   value="{{ old('buyer_phone') }}" placeholder="08xxxxxxxxxx">
+                            <i class="fab fa-whatsapp input-icon"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Kategori Masalah Produk <span class="req">*</span></label>
+                    <select name="reason" class="form-control no-icon" required>
+                        <option value="broken_link">🔗 Link Unduhan Rusak / Google Drive Expired</option>
+                        <option value="corrupted_file">📁 File Corrupt / Rusak / Tidak Bisa Diekstrak</option>
+                        <option value="misleading_description">⚠️ Isi Produk Tidak Sesuai Deskripsi Penjual</option>
+                        <option value="fraud_scam">🚨 Dugaan Penipuan / Pelanggaran Hak Cipta</option>
+                        <option value="other">💬 Kendala Teknis Lainnya</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px;">
+                        <label class="form-label" style="margin-bottom: 0;">Jelaskan Kendala Secara Detail <span class="req">*</span></label>
+                        <span id="descCharCount" style="font-size: 11px; font-weight: 700; color: var(--slate-400);">Minimal 20 karakter</span>
+                    </div>
+                    <textarea name="description" id="inp_description" rows="3" class="form-control no-icon @error('description') is-invalid @enderror" required minlength="20"
+                              placeholder="Ceritakan kendala apa yang Anda temukan secara detail (minimal 20 karakter)..." oninput="updateCharCount(this)">{{ old('description') }}</textarea>
+                    @error('description')
+                        <div style="color: var(--danger); font-size: 11.5px; font-weight: 600; margin-top: 4px;">
+                            <i class="fas fa-circle-exclamation"></i> {{ $message }}
+                        </div>
+                    @enderror
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">Lampirkan Screenshot Bukti (Gambar / PDF, Maks. 5MB)</label>
+                    <div class="file-upload-box" id="dropArea">
+                        <i class="fas fa-cloud-arrow-up upload-icon"></i>
+                        <div style="font-size: 13px; font-weight: 700; color: var(--slate-800);" id="uploadFileName">
+                            Klik atau Seret Berkas Bukti ke Sini
+                        </div>
+                        <div style="font-size: 11px; color: var(--slate-400); margin-top: 2px;">
+                            Mendukung JPG, PNG, WEBP, atau PDF (Maksimal 5MB)
+                        </div>
+                        <input type="file" name="evidence_file" id="evidenceFileInput" accept=".jpg,.jpeg,.png,.webp,.pdf" onchange="handleFileSelected(this)">
+                    </div>
+                </div>
+            </div>
 
             <!-- STEP 3: Rekening Pengembalian Dana (Refund) -->
             @include('public.partials.dispute_step3')
@@ -676,6 +756,18 @@
             label.innerHTML = `<span style="color: #ea580c;"><i class="fas fa-file-check"></i> ${file.name}</span> (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
         } else {
             label.textContent = 'Klik atau Seret Berkas Bukti ke Sini';
+        }
+    }
+
+    function updateCharCount(el) {
+        const count = el.value.trim().length;
+        const countEl = document.getElementById('descCharCount');
+        if (!countEl) return;
+        if (count >= 20) {
+            countEl.innerHTML = `<span style="color: var(--success);"><i class="fas fa-circle-check"></i> ${count} karakter (Memenuhi syarat)</span>`;
+            el.classList.remove('is-invalid');
+        } else {
+            countEl.innerHTML = `<span style="color: ${count > 0 ? '#ea580c' : 'var(--slate-400)'};">${count}/20 karakter minimal</span>`;
         }
     }
 
@@ -757,12 +849,48 @@
         }
     }
 
-    // Auto verify if prefilled order id is provided
+    // Auto verify if prefilled order id is provided & form submit handler
     document.addEventListener('DOMContentLoaded', function() {
         const orderId = document.getElementById('inp_order_id');
         const email = document.getElementById('inp_buyer_email');
         if (orderId && orderId.value && email && email.value) {
             verifyOrderAjax();
+        }
+
+        // Initialize character count if value already exists
+        const descInput = document.getElementById('inp_description');
+        if (descInput && descInput.value) {
+            updateCharCount(descInput);
+        }
+
+        // Auto-scroll ke pesan error jika ada error validasi atau session error
+        @if($errors->any() || session('error'))
+            const globalAlert = document.getElementById('globalAlertBox');
+            if (globalAlert) {
+                globalAlert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        @endif
+
+        // Client-side validation sebelum submit agar user langsung tahu kendalanya
+        const form = document.getElementById('disputeForm');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const desc = document.getElementById('inp_description');
+                if (desc && desc.value.trim().length < 20) {
+                    e.preventDefault();
+                    desc.classList.add('is-invalid');
+                    desc.focus();
+                    desc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    alert('Mohon jelaskan kendala produk secara detail (minimal 20 karakter). Saat ini Anda baru mengetik ' + desc.value.trim().length + ' karakter.');
+                    return false;
+                }
+
+                const submitBtn = document.getElementById('btnSubmitDispute');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>Mengirim Laporan...</span>';
+                }
+            });
         }
     });
 </script>

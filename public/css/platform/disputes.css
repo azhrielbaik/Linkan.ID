@@ -62,25 +62,30 @@
 
 /* Reason Tag */
 .dsp-reason-tag {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 600;
     color: #475569;
     background: #f1f5f9;
     border: 1px solid #e2e8f0;
-    padding: 2px 7px;
+    padding: 2px 6px;
     border-radius: 5px;
     display: inline-block;
+    max-width: 135px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
 }
 
 /* Action Button */
 .btn-dsp-action {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    border-radius: 8px;
-    font-size: 12px;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 7px;
+    font-size: 11.5px;
     font-weight: 700;
     text-decoration: none;
     border: 1px solid #cbd5e1;
@@ -89,6 +94,7 @@
     cursor: pointer;
     transition: all 0.2s ease;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    white-space: nowrap;
 }
 
 .btn-dsp-action:hover {
@@ -96,6 +102,199 @@
     color: #ffffff;
     border-color: #0f172a;
     transform: translateY(-1px);
+}
+
+/* =====================================================================
+   DISPUTES TABLE REFINED STYLING (FITS ZERO-SCROLLBAR ON DESKTOP)
+   ===================================================================== */
+.disputes-table {
+    width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: separate !important;
+    border-spacing: 0 8px !important;
+    margin-top: -4px;
+}
+
+.disputes-table th {
+    padding: 9px 8px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.01em !important;
+    white-space: nowrap !important;
+    vertical-align: middle !important;
+}
+
+.disputes-table td {
+    padding: 8px 8px !important;
+    vertical-align: middle !important;
+    font-size: 12px !important;
+}
+
+/* Column Widths & Alignments */
+.disputes-table .col-dsp-num {
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 40px !important;
+    text-align: center !important;
+}
+
+.disputes-table .col-dsp-code {
+    min-width: 125px;
+}
+
+.disputes-table .col-dsp-order {
+    min-width: 130px;
+}
+
+.disputes-table .col-dsp-buyer {
+    min-width: 125px;
+}
+
+.disputes-table .col-dsp-seller {
+    min-width: 110px;
+}
+
+.disputes-table .col-dsp-amount {
+    min-width: 95px;
+}
+
+.disputes-table .col-dsp-refund {
+    min-width: 115px;
+}
+
+.disputes-table .col-dsp-status {
+    min-width: 115px;
+}
+
+.disputes-table .col-dsp-action {
+    width: 72px !important;
+    min-width: 72px !important;
+    text-align: center !important;
+}
+
+/* Dispute Code & Time */
+.dsp-code-val {
+    font-weight: 800;
+    color: #0f172a;
+    font-size: 12px;
+    letter-spacing: -0.2px;
+}
+
+.dsp-time-val {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 1px;
+}
+
+/* Buyer & Seller Info */
+.dsp-buyer-name,
+.disputes-table .buyer-name {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 130px;
+}
+
+.dsp-buyer-email,
+.disputes-table .buyer-email {
+    font-size: 11px;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 130px;
+}
+
+.dsp-buyer-phone {
+    font-size: 10.5px;
+    color: #16a34a;
+    margin-top: 1px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.dsp-seller-name {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 115px;
+}
+
+.dsp-seller-email {
+    font-size: 11px;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 115px;
+}
+
+/* Order & Product */
+.disputes-table .order-code {
+    font-family: monospace;
+    background: #fff7ed;
+    color: #ea580c;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    display: inline-block;
+    border: 1px solid #fed7aa;
+}
+
+.disputes-table .product-title {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 12px;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 130px;
+}
+
+/* Amount & Hold */
+.dsp-hold-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #dc2626;
+    background: #fee2e2;
+    padding: 1px 5px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+}
+
+/* Refund Destination */
+.dsp-refund-bank {
+    font-weight: 700;
+    color: #0f172a;
+    font-size: 11.5px;
+}
+
+.dsp-refund-acc {
+    font-family: monospace;
+    font-size: 11px;
+    color: #334155;
+    font-weight: 600;
+}
+
+.dsp-refund-name {
+    font-size: 10.5px;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px;
 }
 
 /* Detail Split View (show.blade.php) */
@@ -221,7 +420,7 @@
     right: 0;
     bottom: 0;
     background: rgba(15, 23, 42, 0.65);
-    z-index: 9999;
+    z-index: 10005;
     align-items: center;
     justify-content: center;
     padding: 20px;
@@ -241,7 +440,139 @@
     animation: modalScale 0.2s ease;
 }
 
+/* Detail Pop-up Modal Styling */
+.dsp-detail-modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 9990;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.dsp-detail-modal.show {
+    display: flex;
+}
+
+.dsp-detail-modal-card {
+    background: #ffffff;
+    border-radius: 18px;
+    width: 100%;
+    max-width: 960px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.25);
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    animation: modalScale 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dsp-detail-modal-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.dsp-modal-close-btn {
+    background: #f1f5f9;
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dsp-modal-close-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.dsp-detail-modal-body {
+    padding: 22px 24px;
+    overflow-y: auto;
+    flex: 1;
+    background: #f8fafc;
+}
+
+.dsp-detail-modal-footer {
+    padding: 14px 24px;
+    border-top: 1px solid #f1f5f9;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.dsp-loading-skeleton {
+    padding: 24px;
+}
+
+.dsp-skeleton-bar {
+    height: 18px;
+    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background-size: 200% 100%;
+    animation: dspSkeleton 1.4s infinite;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+
+@keyframes dspSkeleton {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
 @keyframes modalScale {
     from { transform: scale(0.95); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
+}
+
+/* Mobile Responsive Overrides for Disputes */
+@media (max-width: 900px) {
+    .dsp-detail-grid {
+        grid-template-columns: 1fr !important;
+        gap: 16px;
+    }
+}
+
+@media (max-width: 600px) {
+    .dsp-detail-card {
+        padding: 16px !important;
+        border-radius: 14px !important;
+        margin-bottom: 14px;
+    }
+
+    .dsp-info-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 8px 0;
+    }
+
+    .dsp-info-val {
+        text-align: left !important;
+    }
+
+    .dsp-modal-box {
+        padding: 18px 16px !important;
+        max-width: calc(100vw - 28px) !important;
+    }
 }
