@@ -24,7 +24,6 @@ return [
     'hero_subtitle' => 'Create Instant Mobile Webpage to sell your knowledge. Chat, Video Calls, Events, Digital Product. Share it across social media.',
     'claim_placeholder' => 'YourNameHere',
     'btn_create' => 'Create',
-    'trust_microcopy' => 'Free forever • No credit card required',
     'cta_sticky_button' => 'Create Free Linkan',
     'aria_menu_open' => 'Open navigation menu',
     'aria_menu_close' => 'Close navigation menu',

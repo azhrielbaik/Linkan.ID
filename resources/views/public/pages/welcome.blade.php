@@ -152,11 +152,6 @@
                             <span class="btn-bg"></span>
                             <span class="btn-text relative z-10">{{ __('public.btn_create') }}</span>
                         </button>
-                    </form>
-                    <div class="hero-trust-microcopy">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                        <span>{{ __('public.trust_microcopy') }}</span>
-                    </div>
                 </div>
                 <div class="hero-image-wrapper">
                     <img src="{{ asset('images/landing page/pria_laptop.webp') }}" alt="Powering Creators Economy" class="hero-img" width="1866" height="2669" fetchpriority="high" decoding="async">
@@ -561,12 +556,12 @@
     <!-- CREATOR SHOWCASE SECTION -->
     <section class="creator-showcase-section reveal">
         <div class="showcase-container">
-            <img src="{{ asset('images/landing page/wanita_laptop.webp') }}" 
-                 alt="Linkan Creator Showcase" 
-                 class="showcase-img" 
-                 width="794" 
-                 height="720" 
-                 loading="lazy" 
+            <img src="{{ asset('images/landing page/wanita_laptop.webp') }}"
+                 alt="Linkan Creator Showcase"
+                 class="showcase-img"
+                 width="794"
+                 height="720"
+                 loading="lazy"
                  decoding="async">
 
             <div class="showcase-tags-wrapper">

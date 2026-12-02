@@ -24,7 +24,6 @@ return [
     'hero_subtitle' => 'Buat Halaman Web Seluler Instan untuk menjual pengetahuan Anda. Chat, Panggilan Video, Acara, Produk Digital. Bagikan di media sosial.',
     'claim_placeholder' => 'NamaAnda',
     'btn_create' => 'Buat',
-    'trust_microcopy' => 'Gratis selamanya • Tanpa kartu kredit',
     'cta_sticky_button' => 'Buat Linkan Gratis',
     'aria_menu_open' => 'Buka menu navigasi',
     'aria_menu_close' => 'Tutup menu navigasi',
