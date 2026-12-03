@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Transaction extends Model
 {
+    public const DISPLAY_TIMEZONE = 'Asia/Jakarta';
+
     protected $fillable = [
         'order_id', 'product_id', 'buyer_name', 'buyer_email', 'qty', 'total_price', 'status', 'payment_method',
     ];
@@ -48,6 +50,30 @@ class Transaction extends Model
             'failed', 'cancelled', 'cancel' => 'status-failed',
             default => 'status-pending',
         };
+    }
+
+    public function formatCreatedAt(string $format = 'd M Y, H:i', string $fallback = '-', bool $withTimezoneLabel = false): string
+    {
+        if (! $this->created_at) {
+            return $fallback;
+        }
+
+        $formatted = $this->created_at
+            ->copy()
+            ->timezone(self::DISPLAY_TIMEZONE)
+            ->translatedFormat($format);
+
+        return $withTimezoneLabel ? "{$formatted} WIB" : $formatted;
+    }
+
+    public function getFormattedCreatedAtAttribute(): string
+    {
+        return $this->formatCreatedAt('d M Y, H:i', '-', true);
+    }
+
+    public function getFormattedCreatedDateAttribute(): string
+    {
+        return $this->formatCreatedAt('d M Y', '-');
     }
 
     public function getFormattedPaymentMethodAttribute(): string

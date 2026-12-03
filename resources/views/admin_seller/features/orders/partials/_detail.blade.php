@@ -17,7 +17,7 @@
     </div>
     <div class="od-summary-row">
         <span class="od-label">{{ __('admin.order_col_date') }}</span>
-        <span class="od-value">{{ $order->created_at ? $order->created_at->translatedFormat('d M Y, H:i') : '-' }}</span>
+        <span class="od-value">{{ $order->formatted_created_at }}</span>
     </div>
     @if(!empty($order->order_id))
     <div class="od-summary-row">

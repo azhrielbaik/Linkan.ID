@@ -85,7 +85,7 @@
                             </div>
                         </td>
                         <td data-label="{{ __('admin.order_col_payment') }}">{{ $paymentMethod }}</td>
-                        <td data-label="{{ __('admin.order_col_date') }}" title="{{ $transaction->created_at ? $transaction->created_at->translatedFormat('d M Y, H:i') : '' }}"><i class="far fa-calendar-alt" style="color: #cbd5e1; margin-right: 6px;"></i> {{ $transaction->created_at ? $transaction->created_at->translatedFormat('d M Y') : '-' }}</td>
+                        <td data-label="{{ __('admin.order_col_date') }}" title="{{ $transaction->created_at ? $transaction->formatted_created_at : '' }}"><i class="far fa-calendar-alt" style="color: #cbd5e1; margin-right: 6px;"></i> {{ $transaction->formatted_created_date }}</td>
                         <td data-label="{{ __('admin.order_col_product') }}" style="color: #ED842C; font-weight: 700;" title="{{ $productTitle }}">{{ \Illuminate\Support\Str::limit($productTitle, 30) }}</td>
                         <td data-label="{{ __('admin.order_col_status') }}">
                             <div class="status-badge {{ $statusClass }}">

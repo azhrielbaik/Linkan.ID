@@ -4,6 +4,8 @@ namespace App\Services\AdminSeller;
 
 use App\Models\Transaction;
 use App\Support\Pagination\EncryptedCursorPaginator;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -35,7 +37,7 @@ class OrderService
         }
 
         if (! empty($filters['date'])) {
-            $query->whereDate('created_at', $filters['date']);
+            $this->applyDateFilter($query, $filters['date']);
         } elseif (empty($filters['search'])) {
             // Default to last 30 days if no date filter and no search is applied
             $query->where('created_at', '>=', now()->subDays(30));
@@ -54,6 +56,30 @@ class OrderService
         $cursor = EncryptedCursorPaginator::decryptCursor(request('cursor'));
 
         return $query->orderBy('created_at', 'desc')->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+    }
+
+    /**
+     * Filter orders by a calendar date in the display timezone (WIB),
+     * converted to the storage timezone so boundary hours match accurately.
+     */
+    private function applyDateFilter(Builder $query, string $date): void
+    {
+        try {
+            $localDate = Carbon::createFromFormat('Y-m-d', $date, Transaction::DISPLAY_TIMEZONE);
+        } catch (\Throwable) {
+            return;
+        }
+
+        if (! $localDate) {
+            return;
+        }
+
+        $storageTimezone = config('app.timezone', 'UTC');
+
+        $query->whereBetween('created_at', [
+            $localDate->copy()->startOfDay()->timezone($storageTimezone),
+            $localDate->copy()->endOfDay()->timezone($storageTimezone),
+        ]);
     }
 
     /**
