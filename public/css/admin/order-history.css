@@ -21,6 +21,73 @@
     letter-spacing: -0.4px;
 }
 
+.oh-dispute-hold-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 24px;
+    padding: 14px 18px;
+    background: #fefce8;
+    border: 1.5px solid #fef08a;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.oh-dispute-hold-copy {
+    min-width: 0;
+}
+
+.oh-dispute-hold-title {
+    display: block;
+    margin-bottom: 2px;
+    color: #854d0e;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.oh-dispute-hold-copy p {
+    margin: 4px 0 0;
+    color: #854d0e;
+    font-size: 13px;
+    line-height: 1.5;
+    opacity: 0.9;
+}
+
+.oh-dispute-hold-summary {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+}
+
+.oh-dispute-hold-label {
+    color: #854d0e;
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.75;
+}
+
+.oh-dispute-hold-amount {
+    color: #854d0e;
+    font-size: 18px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.oh-dispute-hold-link {
+    color: #854d0e;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.oh-dispute-hold-link:hover {
+    color: #713f12;
+}
+
 /* Tabs & Controls */
 .oh-controls {
     display: flex;
@@ -355,6 +422,22 @@
     background: #f59e0b;
 }
 
+.status-disputed {
+    background: #fff7ed;
+    color: #c2410c;
+}
+.status-disputed .status-dot {
+    background: #f97316;
+}
+
+.status-refunded {
+    background: #f1f5f9;
+    color: #475569;
+}
+.status-refunded .status-dot {
+    background: #64748b;
+}
+
 /* Actions Dropdown */
 .action-btn {
     width: 32px;
@@ -550,6 +633,16 @@
 .od-status-pending {
     color: #d97706;
     background: rgba(217, 119, 6, 0.1);
+}
+
+.od-status-disputed {
+    color: #c2410c;
+    background: rgba(249, 115, 22, 0.12);
+}
+
+.od-status-refunded {
+    color: #475569;
+    background: rgba(100, 116, 139, 0.12);
 }
 
 .od-total-price {
@@ -825,6 +918,21 @@
         border-radius: 14px;
     }
 
+    .oh-dispute-hold-banner {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 16px;
+    }
+
+    .oh-dispute-hold-summary {
+        align-items: flex-start;
+    }
+
+    .oh-dispute-hold-amount {
+        font-size: 17px;
+    }
+
     .oh-filters-right {
         grid-template-columns: 1fr;
         gap: 10px;
@@ -849,6 +957,23 @@ html.dark .order-history-card {
 
 html.dark .order-history-title {
     color: #f8fafc;
+}
+
+html.dark .oh-dispute-hold-banner {
+    background: #29261c;
+    border-color: #6b5b28;
+}
+
+html.dark .oh-dispute-hold-title,
+html.dark .oh-dispute-hold-label,
+html.dark .oh-dispute-hold-amount,
+html.dark .oh-dispute-hold-link,
+html.dark .oh-dispute-hold-link:hover {
+    color: #fde68a;
+}
+
+html.dark .oh-dispute-hold-copy p {
+    color: #fde68a;
 }
 
 html.dark .oh-tab {
@@ -948,6 +1073,16 @@ html.dark .status-pending {
     color: #fbbf24;
 }
 
+html.dark .status-disputed {
+    background: rgba(249, 115, 22, 0.15);
+    color: #fb923c;
+}
+
+html.dark .status-refunded {
+    background: rgba(100, 116, 139, 0.2);
+    color: #cbd5e1;
+}
+
 html.dark .oh-side-panel {
     background: #1c212e;
     color: #f8fafc;
@@ -999,6 +1134,16 @@ html.dark .od-status-cancelled {
 html.dark .od-status-pending {
     color: #fbbf24;
     background: rgba(251, 191, 36, 0.15);
+}
+
+html.dark .od-status-disputed {
+    color: #fb923c;
+    background: rgba(249, 115, 22, 0.15);
+}
+
+html.dark .od-status-refunded {
+    color: #cbd5e1;
+    background: rgba(100, 116, 139, 0.2);
 }
 
 html.dark .od-total-price {

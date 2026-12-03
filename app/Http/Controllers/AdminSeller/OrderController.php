@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AdminSeller;
 
 use App\Http\Controllers\Controller;
 use App\Services\AdminSeller\OrderService;
+use App\Services\AdminSeller\PayoutService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -11,9 +12,12 @@ class OrderController extends Controller
 {
     protected $orderService;
 
-    public function __construct(OrderService $orderService)
+    protected $payoutService;
+
+    public function __construct(OrderService $orderService, PayoutService $payoutService)
     {
         $this->orderService = $orderService;
+        $this->payoutService = $payoutService;
     }
 
     public function index(Request $request)
@@ -22,8 +26,9 @@ class OrderController extends Controller
 
         $filters = $request->only(['status', 'date', 'search']);
         $transactions = $this->orderService->getOrders($user->id, $filters);
+        $frozenDisputeAmount = $this->payoutService->getFrozenDisputeAmount($user->id);
 
-        return view('admin_seller.features.orders.index', compact('transactions'));
+        return view('admin_seller.features.orders.index', compact('transactions', 'frozenDisputeAmount'));
     }
 
     public function getOrderDetail($id)

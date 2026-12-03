@@ -3,6 +3,11 @@
 return [
     // Header & Titles
     'dashboard' => 'Beranda',
+    'work_queue_title' => 'Antrean kerja',
+    'work_queue_products' => 'Produk menunggu verifikasi',
+    'work_queue_payouts' => 'Payout menunggu persetujuan',
+    'work_queue_tickets' => 'Tiket menunggu balasan admin',
+    'work_queue_disputes' => 'Sengketa menunggu keputusan',
     'user_management' => 'Manajemen User',
     'product_management' => 'Manajemen Produk',
     'product_verification' => 'Verifikasi Produk',

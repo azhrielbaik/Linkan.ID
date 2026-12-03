@@ -103,83 +103,92 @@
 
         /* Stepper Navigation */
         .stepper-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            align-items: start;
             position: relative;
-            margin-bottom: 28px;
-            padding: 0 10px;
+            isolation: isolate;
+            margin-bottom: 24px;
+            padding: 20px 0;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
         }
 
         .stepper-line {
             position: absolute;
-            top: 18px;
-            left: 36px;
-            right: 36px;
+            top: 39px;
+            left: calc(100% / 6);
+            right: calc(100% / 6);
             height: 2px;
             background: #e2e8f0;
-            z-index: 1;
+            z-index: 0;
         }
 
         .stepper-line-active {
-            position: absolute;
-            top: 18px;
-            left: 36px;
             width: 0%;
-            height: 2px;
+            height: 100%;
             background: var(--primary);
-            z-index: 2;
             transition: width 0.4s ease;
         }
 
         .step-item {
             position: relative;
-            z-index: 3;
+            z-index: 1;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 6px;
+            min-width: 0;
+            padding: 0 6px;
+            gap: 12px;
+            text-align: center;
         }
 
         .step-circle {
-            width: 36px;
-            height: 36px;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
             border-radius: 50%;
-            background: #ffffff;
+            background: var(--slate-50);
             border: 2px solid #cbd5e1;
-            color: var(--slate-400);
+            color: var(--slate-600);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 13px;
+            font-size: 0.875rem;
             font-weight: 800;
-            transition: all 0.3s ease;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 0 0 5px #ffffff;
         }
 
         .step-item.active .step-circle {
             border-color: var(--primary);
             background: var(--primary);
             color: #ffffff;
-            box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.15);
+            box-shadow: 0 0 0 5px var(--primary-light);
         }
 
         .step-item.completed .step-circle {
             border-color: var(--success);
             background: var(--success);
             color: #ffffff;
+            box-shadow: 0 0 0 5px var(--success-light);
         }
 
         .step-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--slate-400);
+            max-width: 100%;
+            font-size: 0.875rem;
+            line-height: 1.5;
+            font-weight: 600;
+            color: var(--slate-600);
+            overflow-wrap: anywhere;
             transition: color 0.3s ease;
         }
 
         .step-item.active .step-label,
         .step-item.completed .step-label {
             color: var(--slate-800);
+            font-weight: 700;
         }
 
         /* Glassmorphic Main Card */
@@ -614,9 +623,10 @@
     @else
 
         <!-- Stepper Progress Bar -->
-        <div class="stepper-bar">
-            <div class="stepper-line"></div>
-            <div class="stepper-line-active" id="stepperLineActive"></div>
+        <div class="stepper-bar" role="group" aria-label="Tahapan pengajuan sengketa">
+            <div class="stepper-line" aria-hidden="true">
+                <div class="stepper-line-active" id="stepperLineActive"></div>
+            </div>
 
             <div class="step-item active" id="stepIndicator1">
                 <div class="step-circle">1</div>

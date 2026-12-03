@@ -28,6 +28,32 @@
 
         <div class="content-wrapper">
 
+            <section class="work-queue" aria-labelledby="work-queue-title">
+                <h2 class="toolbar-title" id="work-queue-title">{{ __('platform.work_queue_title') }}</h2>
+                <div class="work-queue-grid">
+                    <a class="work-queue-card" href="{{ route('platform-admin.verifikasi', ['status' => 'pending']) }}">
+                        <i class="fas fa-box-open" aria-hidden="true"></i>
+                        <strong>{{ number_format($workQueue['products'], 0, ',', '.') }}</strong>
+                        <span>{{ __('platform.work_queue_products') }}</span>
+                    </a>
+                    <a class="work-queue-card" href="{{ route('platform-admin.payouts.index', ['tab' => 'pending']) }}">
+                        <i class="fas fa-wallet" aria-hidden="true"></i>
+                        <strong>{{ number_format($workQueue['payouts'], 0, ',', '.') }}</strong>
+                        <span>{{ __('platform.work_queue_payouts') }}</span>
+                    </a>
+                    <a class="work-queue-card" href="{{ route('platform-admin.tickets.index', ['status' => 'awaiting_admin_reply']) }}">
+                        <i class="fas fa-comments" aria-hidden="true"></i>
+                        <strong>{{ number_format($workQueue['tickets'], 0, ',', '.') }}</strong>
+                        <span>{{ __('platform.work_queue_tickets') }}</span>
+                    </a>
+                    <a class="work-queue-card" href="{{ route('platform-admin.disputes.index', ['status' => 'awaiting_decision']) }}">
+                        <i class="fas fa-scale-balanced" aria-hidden="true"></i>
+                        <strong>{{ number_format($workQueue['disputes'], 0, ',', '.') }}</strong>
+                        <span>{{ __('platform.work_queue_disputes') }}</span>
+                    </a>
+                </div>
+            </section>
+
             {{-- Toolbar Export --}}
             <div class="dashboard-toolbar">
                 <div class="toolbar-title">{{ __('platform.platform_earnings_chart') }}</div>

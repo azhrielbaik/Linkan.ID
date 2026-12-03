@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Dispute extends Model
 {
+    public function scopeAwaitingDecision(Builder $query): Builder
+    {
+        return $query->whereIn('status', ['pending', 'under_review']);
+    }
+
     protected $fillable = [
         'dispute_code',
         'transaction_id',

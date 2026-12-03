@@ -105,6 +105,11 @@
 
             <!-- Status Tabs Navigation (Terpisah Mandiri) -->
             <div class="tabs-container">
+                @if($status === 'awaiting_admin_reply')
+                    <a class="tab-link active" aria-current="page" href="{{ request()->fullUrl() }}">
+                        <i class="fas fa-comments" aria-hidden="true"></i> <span class="tab-label">{{ __('platform.work_queue_tickets') }}</span>
+                    </a>
+                @endif
                 <a href="{{ route('platform-admin.tickets.index', array_merge(request()->except('status', 'page'), [])) }}"
                    class="tab-link {{ empty($status) ? 'active' : '' }}">
                     <i class="fas fa-inbox"></i> <span class="tab-label">{{ __('platform.all_tickets') }} ({{ $totalCount }})</span>

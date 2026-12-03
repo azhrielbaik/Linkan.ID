@@ -8,6 +8,8 @@
             $statusClass = match($statusVal) {
                 'success', 'completed', 'complete' => 'od-status-completed',
                 'failed', 'cancelled', 'cancel' => 'od-status-cancelled',
+                'disputed' => 'od-status-disputed',
+                'refunded' => 'od-status-refunded',
                 default => 'od-status-pending',
             };
         @endphp
@@ -36,6 +38,28 @@
         <span class="od-total-price">Rp{{ number_format($order->total_price, 0, ',', '.') }}</span>
     </div>
 </div>
+
+@if($order->activeDispute)
+    <h4 class="od-section-title">{{ __('admin.active_dispute') }}</h4>
+    <div class="od-info-card">
+        <div class="od-summary-row">
+            <span class="od-label">{{ __('admin.dispute_code') }}</span>
+            <span class="od-value">{{ $order->activeDispute->dispute_code }}</span>
+        </div>
+        <div class="od-summary-row">
+            <span class="od-label">{{ __('admin.dispute_case_status') }}</span>
+            <span class="od-value">{{ $order->activeDispute->status_label }}</span>
+        </div>
+        <div class="od-summary-row">
+            <span class="od-label">{{ __('admin.dispute_reason') }}</span>
+            <span class="od-value">{{ $order->activeDispute->reason_label }}</span>
+        </div>
+        <div class="od-summary-row">
+            <span class="od-label">{{ __('admin.held_amount') }}</span>
+            <span class="od-value">Rp{{ number_format($order->activeDispute->amount, 0, ',', '.') }}</span>
+        </div>
+    </div>
+@endif
 
 <h4 class="od-section-title">{{ __('admin.product_information') }}</h4>
 <div class="od-info-card">
