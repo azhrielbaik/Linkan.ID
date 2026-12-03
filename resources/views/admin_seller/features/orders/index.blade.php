@@ -9,6 +9,22 @@
 @section("content")
 <div class="order-history-card">
     <div class="order-history-title">{{ __('admin.orders_title') }}</div>
+
+    @if($frozenDisputeAmount > 0)
+        <div class="oh-dispute-hold-banner" role="status">
+            <div class="oh-dispute-hold-copy">
+                <strong class="oh-dispute-hold-title">{{ __('admin.dispute_hold_title') }}</strong>
+                <p>{{ __('admin.dispute_hold_message') }}</p>
+            </div>
+            <div class="oh-dispute-hold-summary">
+                <span class="oh-dispute-hold-label">{{ __('admin.held_amount') }}</span>
+                <span class="oh-dispute-hold-amount">Rp {{ number_format($frozenDisputeAmount, 0, ',', '.') }}</span>
+                <a href="{{ route('admin.payout.index') }}" class="oh-dispute-hold-link">
+                    {{ __('admin.view_payout_balance') }}
+                </a>
+            </div>
+        </div>
+    @endif
     
     <form method="GET" action="{{ url()->current() }}" id="filterForm">
         <input type="hidden" name="status" id="filterStatusInput" value="{{ request('status') }}">
@@ -18,7 +34,9 @@
                 <a href="{{ request()->fullUrlWithQuery(['status' => '']) }}" class="oh-tab {{ request('status') == '' ? 'active' : '' }}" style="text-decoration: none;">{{ __('admin.all_orders') }}</a>
                 <a href="{{ request()->fullUrlWithQuery(['status' => 'pending']) }}" class="oh-tab {{ request('status') == 'pending' ? 'active' : '' }}" style="text-decoration: none;">{{ __('admin.status_pending') }}</a>
                 <a href="{{ request()->fullUrlWithQuery(['status' => 'success']) }}" class="oh-tab {{ in_array(request('status'), ['success', 'completed', 'complete']) ? 'active' : '' }}" style="text-decoration: none;">{{ __('admin.status_completed') }}</a>
+                <a href="{{ request()->fullUrlWithQuery(['status' => 'disputed']) }}" class="oh-tab {{ request('status') == 'disputed' ? 'active' : '' }}" style="text-decoration: none;">{{ __('admin.status_disputed') }}</a>
                 <a href="{{ request()->fullUrlWithQuery(['status' => 'failed']) }}" class="oh-tab {{ in_array(request('status'), ['failed', 'cancelled', 'cancel']) ? 'active' : '' }}" style="text-decoration: none;">{{ __('admin.status_cancelled') }}</a>
+                <a href="{{ request()->fullUrlWithQuery(['status' => 'refunded']) }}" class="oh-tab {{ request('status') == 'refunded' ? 'active' : '' }}" style="text-decoration: none;">{{ __('admin.status_refunded') }}</a>
             </div>
 
             <!-- Mobile Status Select Dropdown ("Kotak Drop Down") -->
@@ -29,7 +47,9 @@
                         <option value="" {{ request('status') == '' ? 'selected' : '' }}>{{ __('admin.all_status') }}</option>
                         <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>{{ __('admin.status_pending') }}</option>
                         <option value="success" {{ in_array(request('status'), ['success', 'completed', 'complete']) ? 'selected' : '' }}>{{ __('admin.status_completed') }}</option>
+                        <option value="disputed" {{ request('status') == 'disputed' ? 'selected' : '' }}>{{ __('admin.status_disputed') }}</option>
                         <option value="failed" {{ in_array(request('status'), ['failed', 'cancelled', 'cancel']) ? 'selected' : '' }}>{{ __('admin.status_cancelled') }}</option>
+                        <option value="refunded" {{ request('status') == 'refunded' ? 'selected' : '' }}>{{ __('admin.status_refunded') }}</option>
                     </select>
                     <i class="fas fa-chevron-down oh-status-chevron"></i>
                 </div>

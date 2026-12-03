@@ -26,7 +26,9 @@ class SupportTicketManagementController extends Controller
 
         $query = SupportTicket::with(['user', 'replies.user']);
 
-        if ($status && in_array($status, ['open', 'in_progress', 'resolved', 'closed'])) {
+        if ($status === 'awaiting_admin_reply') {
+            $query->awaitingAdminReply();
+        } elseif ($status && in_array($status, ['open', 'in_progress', 'resolved', 'closed'])) {
             $query->where('status', $status);
         }
 

@@ -99,6 +99,11 @@
 
             {{-- 2. Expanding Capsule Tabs Navigation --}}
             <div class="tabs-container">
+                @if($status === 'awaiting_decision')
+                    <a class="tab-link active" aria-current="page" href="{{ request()->fullUrl() }}">
+                        <i class="fas fa-scale-balanced" aria-hidden="true"></i> <span class="tab-label">{{ __('platform.work_queue_disputes') }}</span>
+                    </a>
+                @endif
                 <a href="{{ route('platform-admin.disputes.index', array_merge(request()->except('status', 'page'), ['status' => 'all'])) }}"
                    class="tab-link {{ ($status ?? 'all') === 'all' ? 'active' : '' }}">
                     <i class="fas fa-scale-balanced"></i> <span class="tab-label">Semua Sengketa ({{ $metrics['total'] }})</span>

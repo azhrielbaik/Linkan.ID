@@ -15,11 +15,11 @@ class PayoutService
      */
     public function getPayoutOverview(User $user): array
     {
-        // 1. Total pendapatan kotor dari produk digital yang terjual sukses
+        // Include disputed sales in gross earnings; their hold is deducted separately below.
         $totalEarnings = (float) DB::table('transactions')
             ->join('digital_products', 'transactions.product_id', '=', 'digital_products.id')
             ->where('digital_products.user_id', $user->id)
-            ->where('transactions.status', 'success')
+            ->whereIn('transactions.status', ['success', 'disputed'])
             ->sum('transactions.total_price');
 
         // 2. Total penarikan bersih yang berhasil diterima user (approved/completed)
@@ -43,7 +43,7 @@ class PayoutService
         // 5. Total dana transaksi yang sedang dibekukan karena sengketa aktif (pending / under_review)
         $frozenDisputeAmount = $this->getFrozenDisputeAmount($user->id);
 
-        // 6. Saldo yang dapat ditarik: total pendapatan dikurangi penarikan approved, pending hold, dan sengketa tertahan
+        // Available balance excludes approved payouts, pending payouts, and active dispute holds.
         // Catatan: Payout yang rejected TIDAK dihitung sebagai pengurang sehingga otomatis kembali ke saldo user
         $currentBalance = max(0, $totalEarnings - $approvedGross - $pendingGross - $frozenDisputeAmount);
 
@@ -139,10 +139,15 @@ class PayoutService
 
         DB::transaction(function () use ($user, $data, $amount, $commission, $amountAfterCommission) {
             $freshUser = DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
-            $frozenDisputeAmount = $this->getFrozenDisputeAmount($user->id);
-            $withdrawableBalance = max(0, (float) ($freshUser->balance ?? 0) - $frozenDisputeAmount);
+            if (! $freshUser) {
+                throw new \Exception('Akun penjual tidak ditemukan.');
+            }
 
-            if (! $freshUser || $withdrawableBalance < $amount) {
+            $payoutOverview = $this->getPayoutOverview($user);
+            $frozenDisputeAmount = $payoutOverview['frozenDisputeAmount'];
+            $withdrawableBalance = $payoutOverview['currentBalance'];
+
+            if ($withdrawableBalance < $amount) {
                 $err = 'Saldo Anda tidak mencukupi untuk melakukan penarikan ini.';
                 if ($frozenDisputeAmount > 0) {
                     $err .= ' (Terdapat dana tertahan sengketa sebesar Rp '.number_format($frozenDisputeAmount, 0, ',', '.').')';
@@ -196,7 +201,7 @@ class PayoutService
     /**
      * Calculate total frozen funds for active disputes defensively.
      */
-    private function getFrozenDisputeAmount(int $sellerId): float
+    public function getFrozenDisputeAmount(int $sellerId): float
     {
         if (! Schema::hasTable('disputes')) {
             return 0.0;

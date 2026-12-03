@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Transaction extends Model
 {
@@ -37,6 +38,8 @@ class Transaction extends Model
         return match ($status) {
             'success', 'completed', 'complete' => __('admin.status_completed'),
             'failed', 'cancelled', 'cancel' => __('admin.status_cancelled'),
+            'disputed' => __('admin.status_disputed'),
+            'refunded' => __('admin.status_refunded'),
             default => __('admin.status_pending'),
         };
     }
@@ -48,6 +51,8 @@ class Transaction extends Model
         return match ($status) {
             'success', 'completed', 'complete' => 'status-success',
             'failed', 'cancelled', 'cancel' => 'status-failed',
+            'disputed' => 'status-disputed',
+            'refunded' => 'status-refunded',
             default => 'status-pending',
         };
     }
@@ -107,6 +112,12 @@ class Transaction extends Model
     public function product()
     {
         return $this->belongsTo(DigitalProduct::class, 'product_id');
+    }
+
+    public function activeDispute(): HasOne
+    {
+        return $this->hasOne(Dispute::class, 'transaction_id')
+            ->whereIn('status', ['pending', 'under_review']);
     }
 
     public function user()

@@ -21,7 +21,9 @@ class DisputeManagementController extends Controller
 
         // Filter Tab Status
         $status = $request->input('status', 'all');
-        if (in_array($status, ['pending', 'under_review', 'resolved_refunded', 'resolved_rejected'])) {
+        if ($status === 'awaiting_decision') {
+            $query->awaitingDecision();
+        } elseif (in_array($status, ['pending', 'under_review', 'resolved_refunded', 'resolved_rejected'])) {
             $query->where('status', $status);
         }
 

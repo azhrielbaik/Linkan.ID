@@ -1,0 +1,132 @@
+/* Screen cards shared by the platform admin pages and their detail views. */
+:root {
+    --admin-card-radius: 18px;
+    --admin-card-padding: clamp(16px, 1.6vw, 24px);
+    --admin-card-surface: #fff;
+    --admin-card-outline: 1px solid #e3e5ed;
+    --admin-card-shadow: 0 4px 16px -8px rgb(35 43 72 / 15%);
+    --admin-metric-fill:
+        radial-gradient(circle at 102% 115%, transparent 0 45px, rgb(255 255 255 / 9%) 46px 65px, transparent 66px),
+        linear-gradient(110deg, #ed842c, #f97316 68%, #ea580c);
+}
+
+html[data-theme="dark"], body.dark-mode {
+    --admin-card-surface: #1e293b;
+    --admin-card-outline: 1px solid #334155;
+}
+
+/* Page styles own the contents and scrolling. These rules own the card surface. */
+body :is(.chart-card, .section-card, .setting-card, .table-card, .p-tickets-table-card,
+    .filter-card, .p-tickets-filters, .content-wrapper .toolbar, .dsp-detail-card,
+    .ticket-header-card, .p-reply-card, .p-thread-sidebar, .detail-overview-card,
+    .detail-section-card, .modal-stat-card, .extra-stat-box, .print-container) {
+    min-width: 0;
+    background: var(--admin-card-surface) !important;
+    border: var(--admin-card-outline) !important;
+    border-radius: var(--admin-card-radius) !important;
+    box-shadow: var(--admin-card-shadow) !important;
+}
+
+body :is(.chart-card, .setting-card, .dsp-detail-card, .ticket-header-card, .p-reply-card, .p-thread-sidebar) {
+    padding: var(--admin-card-padding) !important;
+}
+
+/* Table and filter cards use a smaller inset to leave room for data and controls. */
+body :is(.table-card, .p-tickets-table-card) {
+    padding: 8px 10px !important;
+}
+
+body :is(.filter-card, .p-tickets-filters, .content-wrapper .toolbar) {
+    padding: 14px var(--admin-card-padding) !important;
+}
+
+/* All summary cards use the same label, value and optional supporting line. */
+body :is(.stat-card, .p-ticket-stat, .work-queue-card, .kpi-banner) {
+    position: relative;
+    min-width: 0;
+    min-height: 116px;
+    box-sizing: border-box;
+    border: 1px solid rgb(112 46 16 / 16%);
+    border-radius: var(--admin-card-radius) !important;
+    padding: var(--admin-card-padding) !important;
+    background: var(--admin-metric-fill) !important;
+    box-shadow: var(--admin-card-shadow);
+    color: #fff;
+}
+
+body :is(.stat-card, .p-ticket-stat, .work-queue-card),
+.stat-card .stat-info,
+.p-ticket-stat > div:not(.p-ticket-stat-icon) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+body :is(.stat-icon-wrapper, .stat-icon-wrap, .p-ticket-stat-icon, .work-queue-card > i) {
+    position: absolute;
+    inset-block-start: var(--admin-card-padding);
+    inset-inline-end: var(--admin-card-padding);
+    display: grid;
+    place-items: center;
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 10px !important;
+    font-size: 14px !important;
+    color: #fff;
+    background: rgb(255 255 255 / 15%);
+}
+
+body :is(.stat-info .stat-label, .stat-info .label, .p-ticket-stat-lbl, .work-queue-card > span) {
+    order: 0;
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+    padding-inline-end: 38px;
+    font-size: 0.8125rem !important;
+    line-height: 1.4;
+    font-weight: 600;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+
+body :is(.stat-info .stat-val, .stat-info .value, .p-ticket-stat-num, .work-queue-card > strong) {
+    order: 1;
+    font-size: clamp(1.25rem, 1.65vw, 1.625rem) !important;
+    line-height: 1.2;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
+    color: #fff;
+    overflow-wrap: anywhere;
+}
+
+.stat-info .stat-sub {
+    order: 2;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: #fff1e6;
+    overflow-wrap: anywhere;
+}
+
+.work-queue-card {
+    text-decoration: none;
+}
+
+.work-queue-card:is(:hover, :focus-visible) {
+    box-shadow: 0 6px 18px -6px rgb(132 54 16 / 42%);
+}
+
+.work-queue-card:focus-visible {
+    outline: 3px solid #56351c;
+    outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+    :root {
+        --admin-card-radius: 15px;
+        --admin-card-padding: 14px;
+    }
+}

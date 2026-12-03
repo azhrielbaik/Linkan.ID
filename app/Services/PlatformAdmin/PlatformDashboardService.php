@@ -2,6 +2,10 @@
 
 namespace App\Services\PlatformAdmin;
 
+use App\Models\DigitalProduct;
+use App\Models\Dispute;
+use App\Models\PayoutTransaction;
+use App\Models\SupportTicket;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +19,7 @@ class PlatformDashboardService
      */
     public function getDashboardStats(): array
     {
-        return Cache::remember('platform_admin_dashboard_stats', 300, function () {
+        $stats = Cache::remember('platform_admin_dashboard_stats', 300, function () {
             $totalUsers = User::where('role', '!=', self::ROLE_PLATFORM_ADMIN)->count();
             $totalTransactions = DB::table('transactions')->where('status', 'success')->count();
             $totalCommission = DB::table('platform_commissions')->sum('commission') ?? 0;
@@ -144,6 +148,15 @@ class PlatformDashboardService
                 'commissions'
             );
         });
+
+        $stats['workQueue'] = [
+            'products' => DigitalProduct::where('verification_status', 'pending')->count(),
+            'payouts' => PayoutTransaction::where('status', 'pending')->count(),
+            'tickets' => SupportTicket::awaitingAdminReply()->count(),
+            'disputes' => Dispute::awaitingDecision()->count(),
+        ];
+
+        return $stats;
     }
 
     /**

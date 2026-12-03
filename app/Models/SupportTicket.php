@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SupportTicket extends Model
 {
@@ -33,6 +35,17 @@ class SupportTicket extends Model
     public function replies(): HasMany
     {
         return $this->hasMany(SupportTicketReply::class, 'support_ticket_id')->oldest();
+    }
+
+    public function latestReply(): HasOne
+    {
+        return $this->hasOne(SupportTicketReply::class, 'support_ticket_id')->latestOfMany('created_at');
+    }
+
+    public function scopeAwaitingAdminReply(Builder $query): Builder
+    {
+        return $query->whereIn('status', ['open', 'in_progress'])
+            ->whereDoesntHave('latestReply', fn (Builder $reply) => $reply->where('is_admin_reply', true));
     }
 
     public function getCategoryLabelAttribute(): string

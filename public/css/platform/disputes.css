@@ -312,7 +312,13 @@
     }
 }
 
+.dsp-detail-grid > div {
+    min-width: 0;
+    width: 100%;
+}
+
 .dsp-detail-card {
+    overflow-wrap: anywhere;
     background: #ffffff;
     border-radius: 16px;
     border: 1px solid #e2e8f0;

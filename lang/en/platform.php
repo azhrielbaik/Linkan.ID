@@ -3,6 +3,11 @@
 return [
     // Header & Titles
     'dashboard' => 'Dashboard',
+    'work_queue_title' => 'Work queue',
+    'work_queue_products' => 'Products awaiting verification',
+    'work_queue_payouts' => 'Payouts awaiting approval',
+    'work_queue_tickets' => 'Tickets awaiting an admin reply',
+    'work_queue_disputes' => 'Disputes awaiting a decision',
     'user_management' => 'User Management',
     'product_management' => 'Product Management',
     'product_verification' => 'Product Verification',

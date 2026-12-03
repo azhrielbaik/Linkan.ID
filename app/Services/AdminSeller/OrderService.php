@@ -21,7 +21,7 @@ class OrderService
         // Auto-cancel pending orders older than 24 hours for this seller
         $this->autoCancelExpiredPendingOrders($userId, 24);
 
-        $query = Transaction::with(['product'])
+        $query = Transaction::with(['product', 'activeDispute'])
             ->whereHas('product', function ($query) use ($userId) {
                 $query->where('user_id', $userId);
             });
@@ -38,9 +38,6 @@ class OrderService
 
         if (! empty($filters['date'])) {
             $this->applyDateFilter($query, $filters['date']);
-        } elseif (empty($filters['search'])) {
-            // Default to last 30 days if no date filter and no search is applied
-            $query->where('created_at', '>=', now()->subDays(30));
         }
 
         if (! empty($filters['search'])) {
@@ -87,7 +84,7 @@ class OrderService
      */
     public function getOrderDetail(int $userId, int $orderId): ?Transaction
     {
-        $order = Transaction::with(['product'])
+        $order = Transaction::with(['product', 'activeDispute'])
             ->whereHas('product', function ($query) use ($userId) {
                 $query->where('user_id', $userId);
             })
