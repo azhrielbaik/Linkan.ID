@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/images/Logo-mini-white.png">
+  <img src="public/images/Logo-mini.png" alt="Linkan.ID Logo" width="56">
+</picture>
+
 # Linkan.ID
 
 **Linkan.ID** is an all-in-one Indonesian creator commerce platform featuring a modular microsite builder, click-tracked shortlinks, and instant digital product checkout via Midtrans.
