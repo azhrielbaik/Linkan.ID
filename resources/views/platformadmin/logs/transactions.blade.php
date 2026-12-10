@@ -120,46 +120,37 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>#</th>
+                                <th style="width: 52px; text-align: center;">#</th>
                                 <th><i class="fas fa-receipt"></i> {{ __('platform.order_id') }}</th>
                                 <th><i class="fas fa-box-open"></i> {{ __('platform.product_and_seller') }}</th>
                                 <th><i class="fas fa-user"></i> {{ __('platform.buyer') }}</th>
                                 <th><i class="fas fa-money-bill-wave"></i> {{ __('platform.amount') }}</th>
-                                <th><i class="fas fa-calendar-alt"></i> {{ __('platform.transaction_time') }}</th>
                                 <th><i class="fas fa-chart-line"></i> {{ __('platform.payment_status') }}</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($transactions as $index => $tx)
                             <tr>
-                                <td>
+                                <td style="text-align: center;">
                                     <span class="table-index-badge">{{ $transactions->firstItem() + $index }}</span>
                                 </td>
-                                <td>
+                                <td style="white-space: nowrap;">
                                     <span class="order-code">{{ $tx->order_id }}</span>
+                                    <div class="tx-time-sub">{{ $tx->created_at->format('d M Y, H:i') }}</div>
                                 </td>
                                 <td>
-                                    <div class="product-title">{{ $tx->product->title ?? '-' }}</div>
-                                    <div class="seller-info">
-                                        <i class="fas fa-store" style="font-size: 10px;"></i>
-                                        {{ __('platform.seller') }}: <strong>{{ $tx->product->user->name ?? '-' }}</strong> ({{ $tx->product->user->email ?? '-' }})
-                                    </div>
+                                    <div class="product-title" title="{{ $tx->product->title ?? '-' }}">{{ Str::limit($tx->product->title ?? '-', 36) }}</div>
+                                    <div class="seller-info">Seller: {{ $tx->product->user->name ?? '-' }}</div>
                                 </td>
                                 <td>
                                     <div class="buyer-name">{{ $tx->buyer_name }}</div>
                                     <div class="buyer-email">{{ $tx->buyer_email }}</div>
                                 </td>
-                                <td>
-                                    <div class="amount-text">Rp {{ number_format($tx->total_price, 0, ',', '.') }}</div>
-                                    <div style="font-size: 11px; color: #94a3b8;">Qty: {{ $tx->qty }} pcs</div>
-                                </td>
                                 <td style="white-space: nowrap;">
-                                    <div style="color: #1e293b; font-weight: 600;">
-                                        {{ $tx->created_at->format('d M Y, H:i') }}
-                                    </div>
-                                    <div style="font-size: 11px; color: #94a3b8;">
-                                        {{ $tx->created_at->diffForHumans() }}
-                                    </div>
+                                    <div class="amount-text">Rp {{ number_format($tx->total_price, 0, ',', '.') }}</div>
+                                    @if($tx->qty > 1)
+                                        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">Qty: {{ $tx->qty }} pcs</div>
+                                    @endif
                                 </td>
                                 <td>
                                     @php
@@ -190,7 +181,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="7">
+                                <td colspan="6">
                                     <div class="empty-state">
                                         <i class="fas fa-inbox"></i>
                                         <p>{{ __('platform.no_transactions_found') }}</p>

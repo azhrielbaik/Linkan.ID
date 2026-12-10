@@ -133,13 +133,12 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width: 44px; text-align: center;">#</th>
-                                <th><i class="fas fa-box-open"></i> {{ __('platform.content') }}</th>
-                                <th style="width: 170px;"><i class="fas fa-user"></i> {{ __('platform.seller') }}</th>
-                                <th style="width: 115px;"><i class="fas fa-tag"></i> {{ __('platform.price') }}</th>
-                                <th style="width: 110px;"><i class="fas fa-layer-group"></i> {{ __('platform.platform_type') }}</th>
-                                <th style="width: 115px;"><i class="fas fa-shield-alt"></i> {{ __('platform.status') }}</th>
-                                <th style="text-align: center; width: 160px;"><i class="fas fa-cog"></i> {{ __('platform.action') }}</th>
+                                <th style="width: 52px; text-align: center;">#</th>
+                                <th><i class="fas fa-box-open"></i> {{ __('admin.product') }}</th>
+                                <th><i class="fas fa-user"></i> {{ __('platform.seller') }}</th>
+                                <th><i class="fas fa-tag"></i> {{ __('platform.price') }}</th>
+                                <th><i class="fas fa-shield-alt"></i> {{ __('platform.status') }}</th>
+                                <th style="text-align: center; width: 170px;"><i class="fas fa-cog"></i> {{ __('platform.action') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -155,59 +154,34 @@
                                         @else
                                             <div class="product-no-thumb"><i class="fas fa-image"></i></div>
                                         @endif
-                                        <div>
-                                            <div class="product-title">{{ $p->title }}</div>
-                                            <div class="product-desc">{{ Str::limit(strip_tags($p->description), 50) }}</div>
-                                            <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
-                                                <i class="fas fa-calendar-alt"></i> {{ $p->created_at->format('d M Y') }}
-                                            </div>
+                                        <div style="min-width: 0;">
+                                            <div class="product-title" title="{{ $p->title }}">{{ Str::limit($p->title, 42) }}</div>
+                                            <div class="product-meta-sub">{{ ucfirst($p->platform_type) }}</div>
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <div class="seller-cell">
-                                        <div class="seller-avatar">
-                                            {{ strtoupper(substr($p->user->name ?? 'U', 0, 2)) }}
-                                        </div>
-                                        <div>
-                                            <div class="seller-name">{{ $p->user->name ?? '-' }}</div>
-                                            <div class="seller-email">{{ $p->user->email ?? '-' }}</div>
-                                        </div>
-                                    </div>
+                                    <div class="seller-name">{{ $p->user->name ?? '-' }}</div>
+                                    <div class="seller-email">{{ $p->user->email ?? '-' }}</div>
                                 </td>
-                                <td>
+                                <td style="white-space: nowrap;">
                                     @if($p->sale_price)
                                         <div class="sale-price-text">Rp {{ number_format($p->sale_price, 0, ',', '.') }}</div>
                                         <div class="strike-price">Rp {{ number_format($p->price, 0, ',', '.') }}</div>
                                     @else
                                         <div class="price-text">Rp {{ number_format($p->price, 0, ',', '.') }}</div>
                                     @endif
-                                    <div class="qty-badge">
-                                        {{ $p->has_quantity_limit ? $p->quantity . ' Stok' : __('platform.unlimited') }}
-                                    </div>
                                 </td>
                                 <td>
-                                    <span class="badge badge-platform">
-                                        <i class="fas fa-layer-group"></i> {{ ucfirst($p->platform_type) }}
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="status-wrapper">
-                                        @if($p->is_active)
-                                            <span class="badge badge-live">
-                                                <i class="fas fa-circle" style="font-size: 7px;"></i> {{ __('platform.active_status') }}
-                                            </span>
-                                        @else
-                                            <span class="badge badge-takedown">
-                                                <i class="fas fa-ban"></i> {{ __('platform.takedown_status') }}
-                                            </span>
-                                            @if($p->takedown_reason)
-                                                <div class="takedown-reason-box" title="{{ $p->takedown_reason }}">
-                                                    <strong>Alasan:</strong> {{ Str::limit($p->takedown_reason, 35) }}
-                                                </div>
-                                            @endif
-                                        @endif
-                                    </div>
+                                    @if($p->is_active)
+                                        <span class="badge badge-live">
+                                            <i class="fas fa-circle" style="font-size: 7px;"></i> {{ __('platform.active_status') }}
+                                        </span>
+                                    @else
+                                        <span class="badge badge-takedown" title="{{ $p->takedown_reason ?? '' }}">
+                                            <i class="fas fa-ban"></i> {{ __('platform.takedown_status') }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td>
                                     <div class="action-btns">
@@ -270,7 +244,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="7">
+                                <td colspan="6">
                                     <div class="empty-state">
                                         <i class="fas fa-boxes"></i>
                                         <p>{{ __('platform.no_products_catalog') }}</p>

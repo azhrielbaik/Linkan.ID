@@ -142,23 +142,12 @@
                                             <div class="content-thumb content-thumb-empty"><i class="fas fa-box"></i></div>
                                         @endif
                                         <div class="product-cell-info">
-                                            <div class="product-title">{{ $product->title }}</div>
-                                            <button type="button" class="product-detail-link" onclick="showProductDetail(this)"
-                                                data-title="{{ e($product->title) }}"
-                                                data-description="{{ e($product->description ?? '') }}"
-                                                data-platform="{{ e(ucfirst($product->platform_type)) }}"
-                                                data-platform-url="{{ e($product->platform_url ?? '') }}"
-                                                data-platform-file="{{ e($product->platform_file ?? '') }}"
-                                                data-price="Rp {{ number_format($product->sale_price ?: $product->price) }}"
-                                                data-quantity="{{ $product->has_quantity_limit ? $product->quantity : __('platform.unlimited') }}"
-                                                data-date="{{ $product->created_at->format('d M Y') }}"
-                                                data-image="{{ $product->image ? asset('storage/' . $product->image) : '' }}">
-                                                <i class="fas fa-arrow-up-right-from-square"></i> {{ __('platform.view_details') }}
-                                            </button>
+                                            <div class="product-title" title="{{ $product->title }}">{{ $product->title }}</div>
+                                            <div class="product-sub-meta">{{ ucfirst($product->platform_type) }} &bull; {{ $product->created_at->format('d M Y') }}</div>
                                         </div>
                                     </div>
                                 </td>
-                                <td data-label="{{ __('platform.price') }}">
+                                <td data-label="{{ __('platform.price') }}" style="white-space: nowrap;">
                                     @if($product->sale_price)
                                         <div style="font-weight: 700; color: #10b981;">Rp {{ number_format($product->sale_price) }}</div>
                                         <div style="font-size: 11px; text-decoration: line-through; color: #94a3b8;">Rp {{ number_format($product->price) }}</div>
@@ -172,7 +161,7 @@
                                             <i class="fas fa-check-circle"></i> {{ __('platform.approved') }}
                                         </span>
                                     @elseif($product->verification_status == 'rejected')
-                                        <span class="badge badge-rejected">
+                                        <span class="badge badge-rejected" title="{{ $product->rejection_reason ?? '' }}">
                                             <i class="fas fa-times-circle"></i> {{ __('platform.rejected') }}
                                         </span>
                                     @else
@@ -182,20 +171,20 @@
                                     @endif
                                 </td>
                                 <td data-label="{{ __('platform.action') }}" class="row-actions">
-                                    @if($product->verification_status == 'pending')
-                                        <div class="action-group">
-                                            <button type="button" class="btn-act btn-view" onclick="showProductDetail(this)"
-                                                data-title="{{ e($product->title) }}"
-                                                data-description="{{ e($product->description ?? '') }}"
-                                                data-platform="{{ e(ucfirst($product->platform_type)) }}"
-                                                data-platform-url="{{ e($product->platform_url ?? '') }}"
-                                                data-platform-file="{{ e($product->platform_file ?? '') }}"
-                                                data-price="Rp {{ number_format($product->sale_price ?: $product->price) }}"
-                                                data-quantity="{{ $product->has_quantity_limit ? $product->quantity : __('platform.unlimited') }}"
-                                                data-date="{{ $product->created_at->format('d M Y') }}"
-                                                data-image="{{ $product->image ? asset('storage/' . $product->image) : '' }}">
-                                                <i class="fas fa-eye"></i> {{ __('platform.view_details') }}
-                                            </button>
+                                    <div class="action-group">
+                                        <button type="button" class="btn-act btn-view" onclick="showProductDetail(this)"
+                                            data-title="{{ e($product->title) }}"
+                                            data-description="{{ e($product->description ?? '') }}"
+                                            data-platform="{{ e(ucfirst($product->platform_type)) }}"
+                                            data-platform-url="{{ e($product->platform_url ?? '') }}"
+                                            data-platform-file="{{ e($product->platform_file ?? '') }}"
+                                            data-price="Rp {{ number_format($product->sale_price ?: $product->price) }}"
+                                            data-quantity="{{ $product->has_quantity_limit ? $product->quantity : __('platform.unlimited') }}"
+                                            data-date="{{ $product->created_at->format('d M Y') }}"
+                                            data-image="{{ $product->image ? asset('storage/' . $product->image) : '' }}">
+                                            <i class="fas fa-eye"></i> Detail
+                                        </button>
+                                        @if($product->verification_status == 'pending')
                                             <form action="{{ route('platform-admin.verifikasi.verify', $product->id) }}" method="POST" style="margin: 0;">
                                                 @csrf
                                                 <input type="hidden" name="status" value="approved">
@@ -206,19 +195,8 @@
                                             <button type="button" class="btn-act btn-reject" onclick="showRejectModal({{ $product->id }})">
                                                 <i class="fas fa-times"></i> {{ __('platform.reject') }}
                                             </button>
-                                        </div>
-                                    @else
-                                        <div class="action-group">
-                                            <button class="btn-act btn-disabled" disabled>
-                                                <i class="fas fa-check-circle"></i> {{ __('platform.' . $product->verification_status) ?? ucfirst($product->verification_status) }}
-                                            </button>
-                                            @if($product->verification_status == 'rejected' && $product->rejection_reason)
-                                                <div class="rejection-note">
-                                                    <strong>{{ __('platform.reason') }}</strong> {{ $product->rejection_reason }}
-                                                </div>
-                                            @endif
-                                        </div>
-                                    @endif
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                             @empty

@@ -328,12 +328,11 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width: 38%;"><i class="fas fa-bullhorn"></i> {{ __('platform.announcement') }}</th>
-                                <th style="width: 14%;"><i class="fas fa-tag"></i> {{ __('platform.announcement_type') }}</th>
-                                <th style="width: 16%;"><i class="fas fa-paper-plane"></i> Pengiriman</th>
-                                <th style="width: 16%;"><i class="fas fa-calendar-alt"></i> {{ __('platform.time') }}</th>
-                                <th style="width: 10%;"><i class="fas fa-toggle-on"></i> {{ __('platform.status') }}</th>
-                                <th style="width: 6%; text-align: center;"><i class="fas fa-trash-alt"></i> {{ __('platform.delete') }}</th>
+                                <th><i class="fas fa-bullhorn"></i> {{ __('platform.announcement') }}</th>
+                                <th><i class="fas fa-tag"></i> {{ __('platform.announcement_type') }}</th>
+                                <th><i class="fas fa-paper-plane"></i> Pengiriman</th>
+                                <th><i class="fas fa-calendar-alt"></i> {{ __('platform.time') }}</th>
+                                <th style="text-align: center;"><i class="fas fa-cog"></i> {{ __('platform.action') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -341,14 +340,14 @@
                             <tr>
                                 <td>
                                     <div class="ann-title">{{ $ann->title }}</div>
-                                    <div class="ann-msg">{{ Str::limit($ann->message, 85) }}</div>
+                                    <div class="ann-msg" title="{{ $ann->message }}">{{ Str::limit($ann->message, 60) }}</div>
                                 </td>
                                 <td>
                                     <span class="badge-type type-{{ $ann->type }}">
                                         {{ $ann->type }}
                                     </span>
                                 </td>
-                                <td>
+                                <td style="white-space: nowrap;">
                                     @if($ann->send_email)
                                         <span style="display: inline-flex; align-items: center; gap: 4px; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">
                                             <i class="fas fa-paper-plane"></i> Email ({{ $ann->emails_sent_count }})
@@ -362,28 +361,28 @@
                                 <td style="font-size: 12px; color: #64748b; white-space: nowrap;">
                                     {{ $ann->created_at->format('d M Y, H:i') }}
                                 </td>
-                                <td>
-                                    <form action="{{ route('platform-admin.settings.broadcast.toggle', $ann->id) }}" method="POST" style="margin: 0;">
-                                        @csrf
-                                        <button type="submit" class="btn-toggle-status {{ $ann->is_active ? 'btn-status-active' : 'btn-status-inactive' }}" title="{{ __('platform.toggle_status_title') }}">
-                                            <i class="fas fa-{{ $ann->is_active ? 'check-circle' : 'times-circle' }}"></i>
-                                            {{ $ann->is_active ? __('platform.active') : __('platform.inactive') }}
-                                        </button>
-                                    </form>
-                                </td>
                                 <td style="text-align: center;">
-                                    <form action="{{ route('platform-admin.settings.broadcast.delete', $ann->id) }}" method="POST" style="margin: 0;">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="button" class="btn-del-ann" title="{{ __('platform.delete') }}" onclick="confirmDeleteAnnouncement(this.form, '{{ addslashes($ann->title) }}')">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </form>
+                                    <div class="ann-actions">
+                                        <form action="{{ route('platform-admin.settings.broadcast.toggle', $ann->id) }}" method="POST" style="margin: 0;">
+                                            @csrf
+                                            <button type="submit" class="btn-toggle-status {{ $ann->is_active ? 'btn-status-active' : 'btn-status-inactive' }}" title="{{ __('platform.toggle_status_title') }}">
+                                                <i class="fas fa-{{ $ann->is_active ? 'check-circle' : 'times-circle' }}"></i>
+                                                {{ $ann->is_active ? __('platform.active') : __('platform.inactive') }}
+                                            </button>
+                                        </form>
+                                        <form action="{{ route('platform-admin.settings.broadcast.delete', $ann->id) }}" method="POST" style="margin: 0;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="button" class="btn-del-ann" title="{{ __('platform.delete') }}" onclick="confirmDeleteAnnouncement(this.form, '{{ addslashes($ann->title) }}')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="6">
+                                <td colspan="5">
                                     <div class="empty-state">
                                         <i class="fas fa-bullhorn" style="font-size: 26px; color: #cbd5e1; margin-bottom: 8px; display: block;"></i>
                                         {{ __('platform.no_announcements_yet') }}

@@ -128,14 +128,13 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width: 44px; text-align: center;">#</th>
-                                <th style="width: 18%;"><i class="fas fa-user"></i> {{ __('platform.seller') }}</th>
-                                <th style="width: 18%;"><i class="fas fa-wallet"></i> {{ __('platform.account_details') }}</th>
-                                <th style="width: 13%;"><i class="fas fa-money-bill-wave"></i> {{ __('platform.net_amount') }}</th>
-                                <th style="width: 14%;"><i class="fas fa-coins"></i> {{ __('platform.gross_and_fee') }}</th>
-                                <th style="width: 13%;"><i class="fas fa-calendar-alt"></i> {{ __('platform.request_date') }}</th>
-                                <th style="width: 11%;"><i class="fas fa-chart-line"></i> {{ __('platform.status') }}</th>
-                                <th style="width: 13%; text-align: center;"><i class="fas fa-cog"></i> {{ __('platform.action') }}</th>
+                                <th style="width: 52px; text-align: center;">#</th>
+                                <th><i class="fas fa-user"></i> {{ __('platform.seller') }}</th>
+                                <th><i class="fas fa-wallet"></i> {{ __('platform.account_details') }}</th>
+                                <th><i class="fas fa-money-bill-wave"></i> {{ __('platform.net_amount') }}</th>
+                                <th><i class="fas fa-calendar-alt"></i> {{ __('platform.request_date') }}</th>
+                                <th><i class="fas fa-chart-line"></i> {{ __('platform.status') }}</th>
+                                <th style="text-align: center;"><i class="fas fa-cog"></i> {{ __('platform.action') }}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -145,40 +144,32 @@
                                     <span class="table-index-badge">{{ $payouts->firstItem() + $index }}</span>
                                 </td>
                                 <td>
-                                    <div class="seller-cell">
-                                        <div class="seller-avatar">
-                                            {{ strtoupper(substr($payout->user->name ?? 'User', 0, 2)) }}
-                                        </div>
-                                        <div>
-                                            <div class="seller-name">{{ $payout->user->name ?? '-' }}</div>
-                                            <div class="seller-email">{{ $payout->user->email ?? '-' }}</div>
-                                        </div>
-                                    </div>
+                                    <div class="seller-name">{{ $payout->user->name ?? '-' }}</div>
+                                    <div class="seller-email">{{ $payout->user->email ?? '-' }}</div>
                                 </td>
                                 <td>
                                     @php
                                         $methodClass = 'method-' . strtolower($payout->method);
                                         $icon = $payout->method === 'Bank' ? 'university' : 'wallet';
                                     @endphp
-                                    <div class="method-tag {{ $methodClass }}">
-                                        <i class="fas fa-{{ $icon }}"></i> {{ $payout->method }} {{ $payout->bank_name ? '(' . $payout->bank_name . ')' : '' }}
+                                    <div class="method-row">
+                                        <span class="method-tag {{ $methodClass }}">
+                                            <i class="fas fa-{{ $icon }}"></i> {{ $payout->method }}{{ $payout->bank_name ? ' (' . $payout->bank_name . ')' : '' }}
+                                        </span>
+                                        <span class="account-num-val">{{ $payout->account_number ?? '-' }}</span>
                                     </div>
-                                    <div class="account-name-val">{{ $payout->account_name ?? '-' }}</div>
-                                    <div class="account-num-val">{{ $payout->account_number ?? '-' }}</div>
+                                    <div class="account-name-val">a.n {{ $payout->account_name ?? '-' }}</div>
                                 </td>
-                                <td>
+                                <td style="white-space: nowrap;">
                                     <div class="amount-net">Rp {{ number_format($payout->amount, 0, ',', '.') }}</div>
-                                </td>
-                                <td>
-                                    <div style="font-weight: 600; color: #475569;">
-                                        Rp {{ number_format($payout->gross_amount ?? $payout->amount, 0, ',', '.') }}
-                                    </div>
-                                    <div class="amount-breakdown">
-                                        {{ __('platform.fee') }}: Rp {{ number_format($payout->commission ?? 0, 0, ',', '.') }}
-                                    </div>
+                                    @if(($payout->commission ?? 0) > 0)
+                                        <div class="amount-breakdown">
+                                            {{ __('platform.fee') }}: Rp {{ number_format($payout->commission, 0, ',', '.') }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td style="white-space: nowrap; color: #64748b; font-size: 12.5px;">
-                                    <i class="far fa-calendar-alt" style="color: #64748b; margin-right: 6px;"></i> {{ $payout->created_at->format('d M Y, H:i') }}
+                                    {{ $payout->created_at->format('d M Y, H:i') }}
                                 </td>
                                 <td>
                                     @if($payout->status === 'approved')
@@ -218,7 +209,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="8">
+                                <td colspan="7">
                                     <div class="empty-state">
                                         <i class="fas fa-inbox"></i>
                                         <p>{{ __('platform.no_payouts_found') }}</p>

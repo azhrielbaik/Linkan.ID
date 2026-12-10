@@ -133,25 +133,20 @@
                                 </td>
                                 <td>
                                     <span class="badge badge-role">
-                                        <i class="fas fa-tag" style="font-size:10px;"></i>
-                                        {{ ucfirst(str_replace('_', ' ', $user->role)) }}
+                                        {{ $user->role === 'admin_platform' ? 'Admin Platform' : ($user->role === 'admin_seller' ? 'Seller' : ucfirst(str_replace('_', ' ', $user->role))) }}
                                     </span>
                                 </td>
-                                <td style="color:#64748b; font-size:13px;">
+                                <td style="color:#64748b; font-size:13px; white-space: nowrap;">
                                     {{ $user->created_at->format('d M Y') }}
                                 </td>
                                 <td>
                                     @if ($user->isSuspended())
                                         <div>
-                                            <span class="badge badge-suspended">
+                                            <span class="badge badge-suspended" title="{{ $user->suspended_until ? 'Ditangguhkan s.d ' . $user->suspended_until->format('d M Y, H:i') : 'Ditangguhkan permanen' }}">
                                                 <i class="fas fa-ban" style="font-size:10px;"></i> {{ __('platform.suspended') }}
                                             </span>
                                             <div style="font-size: 11px; color: #ef4444; margin-top: 4px; font-weight: 600;">
-                                                @if($user->suspended_until)
-                                                    s.d {{ $user->suspended_until->format('d M Y, H:i') }}
-                                                @else
-                                                    Permanen
-                                                @endif
+                                                {{ $user->suspended_until ? 's.d ' . $user->suspended_until->format('d M Y') : 'Permanen' }}
                                             </div>
                                         </div>
                                     @else

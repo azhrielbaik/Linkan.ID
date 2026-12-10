@@ -199,24 +199,14 @@
                                 </div>
                             </td>
                             <td>
-                                <div style="display: flex; align-items: center; gap: 10px;">
-                                    <div class="seller-avatar-small">
-                                        {{ strtoupper(substr($t->user->name ?? 'U', 0, 2)) }}
-                                    </div>
-                                    <div>
-                                        <div style="font-weight: 700; color: #0f172a;">{{ $t->user->name ?? __('platform.deleted_user') }}</div>
-                                        <div style="font-size: 11px; color: #64748b;">{{ $t->user->email ?? '-' }}</div>
-                                    </div>
-                                </div>
+                                <div style="font-weight: 700; color: #0f172a;">{{ $t->user->name ?? __('platform.deleted_user') }}</div>
+                                <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">{{ $t->user->email ?? '-' }}</div>
                             </td>
                             <td>
-                                <a href="javascript:void(0)" onclick="openTicketModal({{ $t->id }})" style="font-weight: 700; color: #0f172a; text-decoration: none; display: block; margin-bottom: 2px;">
-                                    {{ $t->subject }}
+                                <a href="javascript:void(0)" onclick="openTicketModal({{ $t->id }})" style="font-weight: 700; color: #0f172a; text-decoration: none; display: block; margin-bottom: 3px;" title="{{ $t->subject }}">
+                                    {{ Str::limit($t->subject, 48) }}
                                 </a>
-                                <div style="font-size: 12px; color: #64748b;">
-                                    <strong style="color: #ED842C;">[{{ $t->category_label }}]</strong>
-                                    {{ Str::limit($t->message, 50) }}
-                                </div>
+                                <span style="font-size: 11.5px; font-weight: 600; color: #ed842c;">{{ $t->category_label }}</span>
                             </td>
                             <td>
                                 <span class="badge-status {{ $t->status_badge_class }}">

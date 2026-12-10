@@ -168,7 +168,7 @@
                     @if($search || $action || $startDate || $endDate)
                         <a href="{{ route('platform-admin.logs.activity', ['category' => $category]) }}" class="btn-reset">{{ __('platform.reset') }}</a>
                     @endif
-                    <a href="{{ route('platform-admin.logs.activity.export-archive') }}" class="btn-filter" style="background: #475569; text-decoration: none;" title="Unduh cadangan data log ke format CSV">
+                    <a href="{{ route('platform-admin.logs.activity.export-archive') }}" class="btn-backup-log" title="Unduh cadangan data log ke format CSV">
                         <i class="fas fa-file-export"></i> Backup Log
                     </a>
                 </form>
@@ -177,50 +177,45 @@
             {{-- Table Card --}}
             <div class="table-card">
                 <div class="table-responsive">
-                    <table>
+                    <table class="activity-table">
                         <thead>
                             <tr>
-                                <th>#</th>
-                                <th><i class="fas fa-calendar-alt"></i> {{ __('platform.time') }}</th>
-                                <th><i class="fas fa-user"></i> Pengguna / Aktor</th>
-                                <th><i class="fas fa-bolt"></i> {{ __('platform.action') }}</th>
-                                <th><i class="fas fa-info-circle"></i> {{ __('platform.activity_description') }}</th>
-                                <th><i class="fas fa-laptop"></i> {{ __('platform.ip_and_device') }}</th>
+                                <th class="col-act-num">#</th>
+                                <th class="col-act-time"><i class="fas fa-calendar-alt"></i> {{ __('platform.time') }}</th>
+                                <th class="col-act-user"><i class="fas fa-user"></i> Pengguna</th>
+                                <th class="col-act-action"><i class="fas fa-bolt"></i> {{ __('platform.action') }}</th>
+                                <th class="col-act-desc"><i class="fas fa-info-circle"></i> {{ __('platform.activity_description') }}</th>
+                                <th class="col-act-ip"><i class="fas fa-globe"></i> IP Address</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($logs as $index => $log)
                             <tr>
-                                <td>
+                                <td class="col-act-num">
                                     <span class="table-index-badge">{{ $logs->firstItem() + $index }}</span>
                                 </td>
-                                <td style="white-space: nowrap;">
-                                    <div style="font-weight: 700; color: #1e293b;">
-                                        {{ $log->created_at->format('d M Y, H:i') }}
-                                    </div>
-                                    <div style="font-size: 11px; color: #94a3b8;">
-                                        {{ $log->created_at->diffForHumans() }}
+                                <td class="col-act-time">
+                                    <span class="act-time-val">{{ $log->created_at->format('d M Y, H:i') }}</span>
+                                </td>
+                                <td class="col-act-user">
+                                    @php
+                                        $actorRole = $log->user->role ?? null;
+                                        $actorEmail = \App\Models\ActivityLog::maskEmail($log->user->email ?? null);
+                                    @endphp
+                                    <div class="actor-cell">
+                                        @if($actorRole === 'admin_platform')
+                                            <span class="user-role-badge role-admin">Admin</span>
+                                        @elseif($actorRole === 'admin_seller')
+                                            <span class="user-role-badge role-seller">Seller</span>
+                                        @else
+                                            <span class="user-role-badge role-system">{{ $actorRole ? ucfirst(str_replace('_', ' ', $actorRole)) : 'Sistem' }}</span>
+                                        @endif
+                                        @if($actorEmail !== '-')
+                                            <div class="actor-email">{{ $actorEmail }}</div>
+                                        @endif
                                     </div>
                                 </td>
-                                <td>
-                                    <div class="admin-cell">
-                                        <div class="admin-avatar" style="{{ ($log->user && $log->user->role === 'admin_seller') ? 'background: #0284c7;' : '' }}">
-                                            {{ strtoupper(substr($log->user->name ?? 'U', 0, 2)) }}
-                                        </div>
-                                        <div>
-                                            <div class="admin-name">
-                                                {{ $log->user->name ?? 'Pengguna Sistem' }}
-                                                @if($log->user && $log->user->role === 'admin_platform')
-                                                    <span class="user-role-badge role-admin">Admin</span>
-                                                @elseif($log->user && $log->user->role === 'admin_seller')
-                                                    <span class="user-role-badge role-seller">Seller</span>
-                                                @endif
-                                            </div>
-                                            <div class="admin-email">{{ \App\Models\ActivityLog::maskEmail($log->user->email ?? null) }}</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
+                                <td class="col-act-action">
                                     @php
                                         $badgeClass = 'badge-default';
                                         $icon = 'info-circle';
@@ -354,16 +349,12 @@
                                         <i class="fas fa-{{ $icon }}"></i> {{ $label }}
                                     </span>
                                 </td>
-                                <td>
-                                    <div class="desc-text">{{ \App\Models\ActivityLog::maskSensitiveText($log->description) }}</div>
+                                <td class="col-act-desc">
+                                    @php $maskedDesc = \App\Models\ActivityLog::maskSensitiveText($log->description); @endphp
+                                    <div class="desc-text" title="{{ $maskedDesc }}">{{ Str::limit($maskedDesc, 85) }}</div>
                                 </td>
-                                <td>
-                                    <div class="ip-badge">{{ \App\Models\ActivityLog::maskIp($log->ip_address) }}</div>
-                                    @if($log->user_agent)
-                                        <div class="ua-text" title="{{ __('platform.user_agent_hidden') }}">
-                                            {{ __('platform.device_recorded') }}
-                                        </div>
-                                    @endif
+                                <td class="col-act-ip">
+                                    <span class="ip-badge" title="{{ $log->user_agent ? __('platform.user_agent_hidden') : '' }}">{{ \App\Models\ActivityLog::maskIp($log->ip_address) }}</span>
                                 </td>
                             </tr>
                             @empty

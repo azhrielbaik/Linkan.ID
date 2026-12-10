@@ -173,12 +173,10 @@
                         <thead>
                             <tr>
                                 <th class="col-dsp-num">#</th>
-                                <th class="col-dsp-code"><i class="fas fa-shield-halved"></i> Kode & Waktu</th>
-                                <th class="col-dsp-order"><i class="fas fa-receipt"></i> Order & Produk</th>
-                                <th class="col-dsp-buyer"><i class="fas fa-user"></i> Pembeli</th>
-                                <th class="col-dsp-seller"><i class="fas fa-store"></i> Seller</th>
+                                <th class="col-dsp-code"><i class="fas fa-shield-halved"></i> Sengketa</th>
+                                <th class="col-dsp-order"><i class="fas fa-box-open"></i> Produk</th>
+                                <th class="col-dsp-parties"><i class="fas fa-users"></i> Pihak Terkait</th>
                                 <th class="col-dsp-amount"><i class="fas fa-money-bill-wave"></i> Nominal</th>
-                                <th class="col-dsp-refund"><i class="fas fa-building-columns"></i> Tujuan Refund</th>
                                 <th class="col-dsp-status"><i class="fas fa-chart-line"></i> Status</th>
                                 <th class="col-dsp-action"><i class="fas fa-cog"></i> Aksi</th>
                             </tr>
@@ -192,41 +190,17 @@
                                     <td class="col-dsp-code">
                                         <div class="dsp-code-val">{{ $dsp->dispute_code }}</div>
                                         <div class="dsp-time-val">{{ $dsp->created_at->format('d M Y, H:i') }}</div>
-                                        <div style="margin-top: 3px;">
-                                            <span class="dsp-reason-tag" title="{{ $dsp->reason_label }}">{{ $dsp->reason_label }}</span>
-                                        </div>
                                     </td>
                                     <td class="col-dsp-order">
-                                        <div class="order-code">{{ $dsp->order_id }}</div>
-                                        <div class="product-title" title="{{ $dsp->product->title ?? 'Produk Digital' }}">{{ Str::limit($dsp->product->title ?? 'Produk Digital', 24) }}</div>
+                                        <div class="product-title" title="{{ $dsp->product->title ?? 'Produk Digital' }}">{{ Str::limit($dsp->product->title ?? 'Produk Digital', 28) }}</div>
+                                        <div class="dsp-order-sub">{{ $dsp->order_id }}</div>
                                     </td>
-                                    <td class="col-dsp-buyer">
-                                        <div class="dsp-buyer-name" title="{{ $dsp->buyer_name }}">{{ Str::limit($dsp->buyer_name, 18) }}</div>
-                                        <div class="dsp-buyer-email" title="{{ $dsp->buyer_email }}">{{ Str::limit($dsp->buyer_email, 22) }}</div>
-                                        @if($dsp->buyer_phone)
-                                            <div class="dsp-buyer-phone">
-                                                <i class="fab fa-whatsapp"></i> {{ $dsp->buyer_phone }}
-                                            </div>
-                                        @endif
-                                    </td>
-                                    <td class="col-dsp-seller">
-                                        <div class="dsp-seller-name" title="{{ $dsp->seller->name ?? 'Seller Linkan' }}">{{ Str::limit($dsp->seller->name ?? 'Seller Linkan', 18) }}</div>
-                                        <div class="dsp-seller-email" title="{{ $dsp->seller->email ?? '-' }}">{{ Str::limit($dsp->seller->email ?? '-', 22) }}</div>
+                                    <td class="col-dsp-parties">
+                                        <div class="dsp-buyer-name" title="{{ $dsp->buyer_name }}">{{ Str::limit($dsp->buyer_name, 22) }}</div>
+                                        <div class="dsp-seller-sub" title="Seller: {{ $dsp->seller->name ?? 'Seller Linkan' }}">Seller: {{ Str::limit($dsp->seller->name ?? 'Seller Linkan', 20) }}</div>
                                     </td>
                                     <td class="col-dsp-amount">
                                         <div class="amount-text">Rp {{ number_format($dsp->amount, 0, ',', '.') }}</div>
-                                        @if(in_array($dsp->status, ['pending', 'under_review']))
-                                            <div style="margin-top: 3px;">
-                                                <span class="dsp-hold-badge">
-                                                    <i class="fas fa-lock"></i> Saldo Tertahan
-                                                </span>
-                                            </div>
-                                        @endif
-                                    </td>
-                                    <td class="col-dsp-refund">
-                                        <div class="dsp-refund-bank">{{ $dsp->refund_bank_name }}</div>
-                                        <div class="dsp-refund-acc">{{ $dsp->refund_account_number }}</div>
-                                        <div class="dsp-refund-name" title="a.n {{ $dsp->refund_account_name }}">a.n {{ Str::limit($dsp->refund_account_name, 16) }}</div>
                                     </td>
                                     <td class="col-dsp-status">
                                         @if($dsp->status === 'pending')
@@ -292,7 +266,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9">
+                                    <td colspan="7">
                                         <div class="empty-state">
                                             <i class="fas fa-scale-balanced" style="font-size: 32px; color: #cbd5e1; margin-bottom: 8px;"></i>
                                             <p>Belum ada data sengketa atau komplain pembeli yang ditemukan.</p>

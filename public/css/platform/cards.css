@@ -31,9 +31,9 @@ body :is(.chart-card, .setting-card, .dsp-detail-card, .ticket-header-card, .p-r
     padding: var(--admin-card-padding) !important;
 }
 
-/* Table and filter cards use a smaller inset to leave room for data and controls. */
+/* Table and filter cards use a comfortable inset for header breathing room and clean rows. */
 body :is(.table-card, .p-tickets-table-card) {
-    padding: 8px 10px !important;
+    padding: 14px 18px !important;
 }
 
 body :is(.filter-card, .p-tickets-filters, .content-wrapper .toolbar) {
