@@ -45,7 +45,10 @@
     <!-- Preconnect & optimized font loading -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
 
     <!-- Preload Hero LCP Image -->
     <link rel="preload" as="image" href="{{ asset('images/landing page/pria_laptop.webp') }}" fetchpriority="high">
@@ -96,15 +99,15 @@
             <nav class="mobile-nav-menu" aria-label="Mobile Navigation Links">
                 <a href="#pricing" class="mobile-nav-link" data-value="{{ __('layout.pricing') }}">
                     <span>{{ __('layout.pricing') }}</span>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 </a>
                 <a href="#digital-marketing" class="mobile-nav-link" data-value="{{ __('layout.service') }}">
                     <span>{{ __('layout.service') }}</span>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 </a>
                 <a href="{{ route('FAQ') }}" class="mobile-nav-link" data-value="{{ __('layout.faq') }}">
                     <span>{{ __('layout.faq') }}</span>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                 </a>
             </nav>
 
@@ -240,7 +243,7 @@
     <!-- PRICING SECTION -->
     <section class="pricing-section reveal" id="pricing">
         <div class="pricing-swipe-hint" id="pricingSwipeHint" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             <span>{{ __('public.pricing_swipe_hint') }}</span>
         </div>
 
@@ -459,7 +462,7 @@
                                 <div class="testi-name-wrap">
                                     <h4>{{ $item['name'] }}</h4>
                                     <span class="testi-verified" title="Verified Creator">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
                                     </span>
                                 </div>
                                 <span>{{ $item['handle'] }}</span>
@@ -469,7 +472,7 @@
                     </div>
                     <div class="testi-stars">
                         @for($s = 0; $s < 5; $s++)
-                        <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                        <i class="fa-solid fa-star" aria-hidden="true"></i>
                         @endfor
                     </div>
                     <p class="testi-text">{{ $item['text'] }}</p>
@@ -498,7 +501,7 @@
                                         <div class="testi-name-wrap">
                                             <h4>{{ $item['name'] }}</h4>
                                             <span class="testi-verified" title="Verified Creator">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
                                             </span>
                                         </div>
                                         <span>{{ $item['handle'] }}</span>
@@ -508,7 +511,7 @@
                             </div>
                             <div class="testi-stars">
                                 @for($s = 0; $s < 5; $s++)
-                                <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <i class="fa-solid fa-star" aria-hidden="true"></i>
                                 @endfor
                             </div>
                             <p class="testi-text">{{ $item['text'] }}</p>
@@ -531,7 +534,7 @@
                                         <div class="testi-name-wrap">
                                             <h4>{{ $item['name'] }}</h4>
                                             <span class="testi-verified" title="Verified Creator">
-                                                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
                                             </span>
                                         </div>
                                         <span>{{ $item['handle'] }}</span>
@@ -541,7 +544,7 @@
                             </div>
                             <div class="testi-stars">
                                 @for($s = 0; $s < 5; $s++)
-                                <svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                                <i class="fa-solid fa-star" aria-hidden="true"></i>
                                 @endfor
                             </div>
                             <p class="testi-text">{{ $item['text'] }}</p>
@@ -583,7 +586,7 @@
             </div>
             <a href="{{ route('register') }}" class="mobile-sticky-btn">
                 <span>{{ __('public.cta_sticky_button') }}</span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </a>
         </div>
     </aside>

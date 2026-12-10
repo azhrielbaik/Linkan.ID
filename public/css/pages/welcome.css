@@ -482,7 +482,9 @@ img {
     transition: color 0.2s ease, padding-left 0.2s ease;
 }
 
-.mobile-nav-link svg {
+.mobile-nav-link i {
+    font-size: 15px;
+    line-height: 1;
     color: #9CA3AF;
     transition: transform 0.2s ease, color 0.2s ease;
 }
@@ -492,7 +494,7 @@ img {
     padding-left: 12px;
 }
 
-.mobile-nav-link:active svg {
+.mobile-nav-link:active i {
     color: var(--orange);
     transform: translateX(4px);
 }
@@ -1478,6 +1480,11 @@ section {
     transition: opacity 0.4s ease;
 }
 
+.pricing-swipe-hint i {
+    font-size: 14px;
+    line-height: 1;
+}
+
 .pricing-swipe-hint.hidden {
     opacity: 0;
     pointer-events: none;
@@ -1952,10 +1959,10 @@ section {
     flex-shrink: 0;
 }
 
-.testi-verified svg {
-    width: 15px;
-    height: 15px;
-    fill: #3B82F6;
+.testi-verified i {
+    font-size: 15px;
+    line-height: 1;
+    color: #3B82F6;
 }
 
 .testi-meta span {
@@ -1981,10 +1988,10 @@ section {
     margin-bottom: 12px;
 }
 
-.testi-stars svg {
-    width: 15px;
-    height: 15px;
-    fill: #F59E0B;
+.testi-stars i {
+    font-size: 15px;
+    line-height: 1;
+    color: #F59E0B;
 }
 
 .testi-text {
@@ -2484,9 +2491,8 @@ section {
         gap: 2px;
     }
 
-    .testi-card-compact .testi-stars svg {
-        width: 13px;
-        height: 13px;
+    .testi-card-compact .testi-stars i {
+        font-size: 13px;
     }
 
     .testi-card-compact .testi-text {
@@ -2976,6 +2982,11 @@ section {
     .mobile-sticky-btn:active {
         transform: scale(0.96);
     }
+
+    .mobile-sticky-btn i {
+        font-size: 15px;
+        line-height: 1;
+    }
 }
 
 /* ==========================================================================
@@ -3445,27 +3456,27 @@ will-change: transform;
 }
 
 /* One-shot star pop when the section is revealed */
-.testimonials-section.active .testi-stars svg {
+.testimonials-section.active .testi-stars i {
     animation: starPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
-.testimonials-section.active .testi-stars svg:nth-child(1) {
+.testimonials-section.active .testi-stars i:nth-child(1) {
     animation-delay: 0.30s;
 }
 
-.testimonials-section.active .testi-stars svg:nth-child(2) {
+.testimonials-section.active .testi-stars i:nth-child(2) {
     animation-delay: 0.38s;
 }
 
-.testimonials-section.active .testi-stars svg:nth-child(3) {
+.testimonials-section.active .testi-stars i:nth-child(3) {
     animation-delay: 0.46s;
 }
 
-.testimonials-section.active .testi-stars svg:nth-child(4) {
+.testimonials-section.active .testi-stars i:nth-child(4) {
     animation-delay: 0.54s;
 }
 
-.testimonials-section.active .testi-stars svg:nth-child(5) {
+.testimonials-section.active .testi-stars i:nth-child(5) {
     animation-delay: 0.62s;
 }
 
@@ -3491,23 +3502,23 @@ will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .testi-card:hover .testi-stars svg {
+    .testi-card:hover .testi-stars i {
         animation: starWiggle 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
     }
 
-    .testi-card:hover .testi-stars svg:nth-child(2) {
+    .testi-card:hover .testi-stars i:nth-child(2) {
         animation-delay: 0.05s;
     }
 
-    .testi-card:hover .testi-stars svg:nth-child(3) {
+    .testi-card:hover .testi-stars i:nth-child(3) {
         animation-delay: 0.10s;
     }
 
-    .testi-card:hover .testi-stars svg:nth-child(4) {
+    .testi-card:hover .testi-stars i:nth-child(4) {
         animation-delay: 0.15s;
     }
 
-    .testi-card:hover .testi-stars svg:nth-child(5) {
+    .testi-card:hover .testi-stars i:nth-child(5) {
         animation-delay: 0.20s;
     }
 
