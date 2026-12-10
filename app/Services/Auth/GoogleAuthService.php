@@ -203,8 +203,8 @@ class GoogleAuthService
 
             if ($user->role === 'admin_seller') {
                 return redirect()->route('admin.dashboard');
-            } elseif ($user->role === 'admin_platform') {
-                return redirect()->route('platform-admin.dashboard');
+            } elseif ($user->isPlatformAdmin()) {
+                return redirect()->route($user->platformAdminHomeRouteName());
             }
 
             return redirect()->route('login')->with('error', 'Role tidak valid.');
@@ -264,8 +264,8 @@ class GoogleAuthService
 
                 if ($existingUser->role === 'admin_seller') {
                     return redirect()->route('admin.dashboard')->with('info', 'Akun Google Anda sudah terdaftar. Anda berhasil masuk ke dashboard.');
-                } elseif ($existingUser->role === 'admin_platform') {
-                    return redirect()->route('platform-admin.dashboard');
+                } elseif ($existingUser->isPlatformAdmin()) {
+                    return redirect()->route($existingUser->platformAdminHomeRouteName());
                 }
 
                 return redirect()->route('login');

@@ -20,7 +20,7 @@ class AdminIdleTimeout
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (Auth::check() && Auth::user()->role === 'admin_platform') {
+        if (Auth::check() && Auth::user()->isPlatformAdmin()) {
             $lastActivity = session('admin_last_activity_time');
             $now = now()->timestamp;
 

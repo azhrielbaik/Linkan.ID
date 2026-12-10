@@ -97,6 +97,57 @@ class User extends Authenticatable
         return in_array($this->role, $rolesList, true);
     }
 
+    public function isPlatformAdmin(): bool
+    {
+        if ($this->role === 'admin_platform') {
+            return true;
+        }
+
+        return Role::where('name', $this->role)
+            ->where('is_platform', true)
+            ->exists();
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->role === 'admin_platform') {
+            return true;
+        }
+
+        return Role::where('name', $this->role)
+            ->whereHas('permissions', function ($query) use ($permission) {
+                $query->where('permissions.name', $permission);
+            })
+            ->exists();
+    }
+
+    public function platformAdminHomeRouteName(): string
+    {
+        $routePermissions = [
+            'dashboard.view' => 'platform-admin.dashboard',
+            'users.view' => 'platform-admin.users',
+            'products.verify' => 'platform-admin.verifikasi',
+            'products.view' => 'platform-admin.products.index',
+            'payouts.view' => 'platform-admin.payouts.index',
+            'tickets.view' => 'platform-admin.tickets.index',
+            'disputes.view' => 'platform-admin.disputes.index',
+            'announcements.view' => 'platform-admin.settings.announcements',
+            'settings.finance.view' => 'platform-admin.settings.finance',
+            'settings.emergency.view' => 'platform-admin.settings.emergency.index',
+            'logs.view' => 'platform-admin.logs.activity',
+            'transactions.view' => 'platform-admin.logs.transactions',
+            'admins.manage' => 'platform-admin.admins.index',
+        ];
+
+        foreach ($routePermissions as $permission => $routeName) {
+            if ($this->hasPermission($permission)) {
+                return $routeName;
+            }
+        }
+
+        return 'platform-admin.settings.index';
+    }
+
     public function shortlinks(): HasMany
     {
         return $this->hasMany(Shortlink::class);

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\PlatformAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\BroadcastAnnouncement;
 use App\Models\PlatformSetting;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
@@ -19,25 +20,54 @@ class SettingController extends Controller
      */
     public function index()
     {
+        $user = Auth::user();
+
+        if ($user->hasPermission('settings.finance.view')) {
+            return redirect()->route('platform-admin.settings.finance');
+        }
+
+        if ($user->hasPermission('announcements.view')) {
+            return redirect()->route('platform-admin.settings.announcements');
+        }
+
+        if ($user->hasPermission('settings.emergency.view')) {
+            return redirect()->route('platform-admin.settings.emergency.index');
+        }
+
+        return redirect()->route($user->platformAdminHomeRouteName());
+    }
+
+    public function finance()
+    {
         $commissionPercent = (float) PlatformSetting::get('platform_commission_percent', 5);
         $minWithdrawAmount = (float) PlatformSetting::get('min_withdraw_amount', 10000);
 
+        return view('platformadmin.settings.index', compact(
+            'commissionPercent',
+            'minWithdrawAmount'
+        ) + ['section' => 'finance']);
+    }
+
+    public function announcements()
+    {
+        $announcements = BroadcastAnnouncement::with('admin')->latest()->get();
+
+        return view('platformadmin.settings.index', compact('announcements') + ['section' => 'announcements']);
+    }
+
+    public function emergency()
+    {
         $freezePayouts = (bool) PlatformSetting::get('freeze_payouts', 0);
         $freezePayoutsMessage = PlatformSetting::get('freeze_payouts_message', '');
         $disableCheckout = (bool) PlatformSetting::get('disable_checkout', 0);
         $disableCheckoutMessage = PlatformSetting::get('disable_checkout_message', '');
 
-        $announcements = BroadcastAnnouncement::with('admin')->latest()->get();
-
         return view('platformadmin.settings.index', compact(
-            'commissionPercent',
-            'minWithdrawAmount',
             'freezePayouts',
             'freezePayoutsMessage',
             'disableCheckout',
-            'disableCheckoutMessage',
-            'announcements'
-        ));
+            'disableCheckoutMessage'
+        ) + ['section' => 'emergency']);
     }
 
     /**
@@ -167,11 +197,13 @@ class SettingController extends Controller
             'title' => 'required|string|max:255',
             'message' => 'required|string|max:2000',
             'type' => 'required|in:info,warning,success,danger',
+            'expires_at' => 'nullable|date|after:now',
             'send_email' => 'nullable|boolean',
         ], [
             'title.required' => 'Judul pengumuman wajib diisi.',
             'message.required' => 'Isi pesan pengumuman wajib diisi.',
             'type.required' => 'Tipe pengumuman wajib dipilih.',
+            'expires_at.after' => 'Masa berlaku pengumuman harus lebih besar dari waktu sekarang.',
         ]);
 
         $shouldSendEmail = $request->boolean('send_email');
@@ -183,6 +215,7 @@ class SettingController extends Controller
             'type' => $request->input('type'),
             'target_role' => 'all_sellers',
             'is_active' => true,
+            'expires_at' => $request->input('expires_at'),
             'send_email' => $shouldSendEmail,
             'emails_sent_count' => 0,
             'email_sent_at' => $shouldSendEmail ? now() : null,
@@ -192,7 +225,7 @@ class SettingController extends Controller
 
         // Jika opsi email dicentang, delegasikan proses chunking dan pengiriman ke master background job
         if ($shouldSendEmail) {
-            $recipientCount = User::where('role', '!=', 'admin_platform')
+            $recipientCount = User::whereNotIn('role', Role::platformAdminNames())
                 ->whereNotNull('email')
                 ->count();
 
@@ -207,6 +240,7 @@ class SettingController extends Controller
                 'announcement_id' => $announcement->id,
                 'title' => $announcement->title,
                 'type' => $announcement->type,
+                'expires_at' => $announcement->expires_at?->toIso8601String(),
                 'send_email' => $shouldSendEmail,
                 'queued_recipients' => $recipientCount,
             ]

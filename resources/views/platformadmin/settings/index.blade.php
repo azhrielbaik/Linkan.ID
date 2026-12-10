@@ -29,6 +29,7 @@
         <div class="content-wrapper">
             <div class="settings-grid">
 
+                @if($section === 'finance')
                 {{-- Card 1: Pengaturan Komisi & Withdraw --}}
                 <div class="setting-card">
                     <div class="setting-card-header">
@@ -97,6 +98,9 @@
                     </form>
                 </div>
 
+                @endif
+
+                @if($section === 'announcements')
                 {{-- Card 2: Broadcast Pengumuman --}}
                 <div class="setting-card">
                     <div class="setting-card-header">
@@ -146,6 +150,24 @@
                             <textarea id="ann_message" name="message" rows="3" class="form-control" placeholder="{{ __('platform.announcement_message_placeholder') }}" required></textarea>
                         </div>
 
+                        <div class="form-group">
+                            <label for="ann_expires_at">
+                                <i class="fas fa-clock form-label-icon"></i>
+                                <span>{{ __('platform.announcement_expires_at') }}</span>
+                            </label>
+                            <input
+                                type="datetime-local"
+                                id="ann_expires_at"
+                                name="expires_at"
+                                class="form-control"
+                                min="{{ now()->format('Y-m-d\TH:i') }}"
+                                value="{{ old('expires_at') }}"
+                            >
+                            <span style="display: block; margin-top: 6px; font-size: 12px; color: #64748b;">
+                                {{ __('platform.announcement_expires_at_hint') }}
+                            </span>
+                        </div>
+
                         {{-- Opsi Kirim Email Massal --}}
                         <label class="email-broadcast-card">
                             <input type="checkbox" name="send_email" value="1" id="send_email_check">
@@ -168,9 +190,11 @@
                         </button>
                     </form>
                 </div>
+                @endif
 
             </div>
 
+            @if($section === 'emergency')
             {{-- Card: Sakelar Darurat (Emergency Switches / Maintenance Mode Parsial) --}}
             <div class="setting-card emergency-card" style="margin-bottom: 24px;">
                 <div class="setting-card-header emergency-card-header">
@@ -314,7 +338,9 @@
                     </div>
                 </form>
             </div>
+            @endif
 
+            @if($section === 'announcements')
             {{-- Card 3: Tabel Riwayat Broadcast (Clean Full Width Card) --}}
             <div class="setting-card settings-table-card" style="margin-top: 24px;">
                 <div class="settings-table-header">
@@ -360,15 +386,27 @@
                                 </td>
                                 <td style="font-size: 12px; color: #64748b; white-space: nowrap;">
                                     {{ $ann->created_at->format('d M Y, H:i') }}
+                                    @if($ann->expires_at)
+                                        <div style="margin-top: 3px;">
+                                            {{ __('platform.expires_at') }}: {{ $ann->expires_at->format('d M Y, H:i') }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td style="text-align: center;">
                                     <div class="ann-actions">
                                         <form action="{{ route('platform-admin.settings.broadcast.toggle', $ann->id) }}" method="POST" style="margin: 0;">
                                             @csrf
-                                            <button type="submit" class="btn-toggle-status {{ $ann->is_active ? 'btn-status-active' : 'btn-status-inactive' }}" title="{{ __('platform.toggle_status_title') }}">
-                                                <i class="fas fa-{{ $ann->is_active ? 'check-circle' : 'times-circle' }}"></i>
-                                                {{ $ann->is_active ? __('platform.active') : __('platform.inactive') }}
-                                            </button>
+                                            @if($ann->isExpired())
+                                                <button type="button" class="btn-toggle-status btn-status-inactive" disabled>
+                                                    <i class="fas fa-clock"></i>
+                                                    {{ __('platform.expired') }}
+                                                </button>
+                                            @else
+                                                <button type="submit" class="btn-toggle-status {{ $ann->is_active ? 'btn-status-active' : 'btn-status-inactive' }}" title="{{ __('platform.toggle_status_title') }}">
+                                                    <i class="fas fa-{{ $ann->is_active ? 'check-circle' : 'times-circle' }}"></i>
+                                                    {{ $ann->is_active ? __('platform.active') : __('platform.inactive') }}
+                                                </button>
+                                            @endif
                                         </form>
                                         <form action="{{ route('platform-admin.settings.broadcast.delete', $ann->id) }}" method="POST" style="margin: 0;">
                                             @csrf
@@ -394,9 +432,11 @@
                     </table>
                 </div>
             </div>
+            @endif
         </div>
     </div>
 
+    @if($section === 'finance')
     <!-- Modal Konfirmasi Password Admin untuk Pengaturan Finansial -->
     <div id="financialPasswordModal" class="modal" onclick="if(event.target === this) closePasswordConfirmationModal()">
         <div class="modal-container">
@@ -443,7 +483,9 @@
             </div>
         </div>
     </div>
+    @endif
 
+    @if($section === 'emergency')
     <!-- Modal Konfirmasi Password Admin untuk Sakelar Darurat -->
     <div id="emergencyPasswordModal" class="modal" onclick="if(event.target === this) closeEmergencyPasswordModal()">
         <div class="modal-container">
@@ -492,6 +534,7 @@
             </div>
         </div>
     </div>
+    @endif
 
     <script>
         window.PlatformSettingsConfig = {

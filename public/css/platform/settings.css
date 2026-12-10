@@ -659,6 +659,12 @@ tbody tr:hover td {
     transform: translateY(-1px);
 }
 
+.btn-toggle-status:disabled {
+    cursor: not-allowed;
+    opacity: 0.75;
+    transform: none;
+}
+
 .btn-status-active {
     background: #f0fdf4;
     color: #16a34a;

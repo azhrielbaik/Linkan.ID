@@ -17,8 +17,8 @@ class CheckSuspended
     public function handle(Request $request, Closure $next): Response
     {
         if (Auth::check() && Auth::user()->isSuspended()) {
-            // Abaikan jika platform admin
-            if (Auth::user()->role === 'admin_platform') {
+            // Abaikan jika akun admin platform
+            if (Auth::user()->isPlatformAdmin()) {
                 return $next($request);
             }
 

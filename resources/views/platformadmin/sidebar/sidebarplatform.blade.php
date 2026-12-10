@@ -32,61 +32,99 @@
         <div class="menu-label">{{ __('sidebar.main_menu') }}</div>
 
         <div class="sidebar-nav">
-            <a href="{{ route('platform-admin.dashboard') }}" class="{{ request()->routeIs('platform-admin.dashboard') ? 'active' : '' }}">
-                <i class="fas fa-home"></i><span class="nav-text">{{ __('sidebar.dashboard') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('dashboard.view'))
+                <a href="{{ route('platform-admin.dashboard') }}" class="{{ request()->routeIs('platform-admin.dashboard') ? 'active' : '' }}">
+                    <i class="fas fa-home"></i><span class="nav-text">{{ __('sidebar.dashboard') }}</span>
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.users') }}" class="{{ request()->routeIs('platform-admin.users*') ? 'active' : '' }}">
-                <i class="fas fa-users"></i><span class="nav-text">{{ __('sidebar.user_management') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('users.view'))
+                <a href="{{ route('platform-admin.users') }}" class="{{ request()->routeIs('platform-admin.users*') ? 'active' : '' }}">
+                    <i class="fas fa-users"></i><span class="nav-text">{{ __('sidebar.user_management') }}</span>
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.products.index') }}" class="{{ request()->routeIs('platform-admin.products*') ? 'active' : '' }}">
-                <i class="fas fa-boxes"></i><span class="nav-text">{{ __('sidebar.product_management') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('products.view'))
+                <a href="{{ route('platform-admin.products.index') }}" class="{{ request()->routeIs('platform-admin.products*') ? 'active' : '' }}">
+                    <i class="fas fa-boxes"></i><span class="nav-text">{{ __('sidebar.product_management') }}</span>
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.verifikasi') }}" class="{{ request()->routeIs('platform-admin.verifikasi*') ? 'active' : '' }}">
-                <i class="fas fa-check-circle"></i><span class="nav-text">{{ __('sidebar.verification') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('products.verify'))
+                <a href="{{ route('platform-admin.verifikasi') }}" class="{{ request()->routeIs('platform-admin.verifikasi*') ? 'active' : '' }}">
+                    <i class="fas fa-check-circle"></i><span class="nav-text">{{ __('sidebar.verification') }}</span>
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.payouts.index') }}" class="{{ request()->routeIs('platform-admin.payouts*') ? 'active' : '' }}">
-                <i class="fas fa-money-bill-wave"></i><span class="nav-text">{{ __('sidebar.payout_management') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('payouts.view'))
+                <a href="{{ route('platform-admin.payouts.index') }}" class="{{ request()->routeIs('platform-admin.payouts*') ? 'active' : '' }}">
+                    <i class="fas fa-money-bill-wave"></i><span class="nav-text">{{ __('sidebar.payout_management') }}</span>
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.logs.activity') }}" class="{{ request()->routeIs('platform-admin.logs.activity*') ? 'active' : '' }}">
-                <i class="fas fa-clipboard-list"></i><span class="nav-text">{{ __('sidebar.activity_logs') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('logs.view'))
+                <a href="{{ route('platform-admin.logs.activity') }}" class="{{ request()->routeIs('platform-admin.logs.activity*') ? 'active' : '' }}">
+                    <i class="fas fa-clipboard-list"></i><span class="nav-text">{{ __('sidebar.activity_logs') }}</span>
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.logs.transactions') }}" class="{{ request()->routeIs('platform-admin.logs.transactions*') ? 'active' : '' }}">
-                <i class="fas fa-receipt"></i><span class="nav-text">{{ __('sidebar.transaction_logs') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('transactions.view'))
+                <a href="{{ route('platform-admin.logs.transactions') }}" class="{{ request()->routeIs('platform-admin.logs.transactions*') ? 'active' : '' }}">
+                    <i class="fas fa-receipt"></i><span class="nav-text">{{ __('sidebar.transaction_logs') }}</span>
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.disputes.index') }}" class="{{ request()->routeIs('platform-admin.disputes*') ? 'active' : '' }}">
-                <i class="fas fa-scale-balanced"></i><span class="nav-text">Sengketa & Refund</span>
-                @php
-                    $pendingDisputesCount = \App\Models\Dispute::whereIn('status', ['pending', 'under_review'])->count();
-                @endphp
-                @if($pendingDisputesCount > 0)
-                    <span style="background: #ea580c; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; margin-left: auto;">
-                        {{ $pendingDisputesCount }}
-                    </span>
-                @endif
-            </a>
+            @if(Auth::user()->hasPermission('disputes.view'))
+                <a href="{{ route('platform-admin.disputes.index') }}" class="{{ request()->routeIs('platform-admin.disputes*') ? 'active' : '' }}">
+                    <i class="fas fa-scale-balanced"></i><span class="nav-text">Sengketa & Refund</span>
+                    @php
+                        $pendingDisputesCount = \App\Models\Dispute::whereIn('status', ['pending', 'under_review'])->count();
+                    @endphp
+                    @if($pendingDisputesCount > 0)
+                        <span style="background: #ea580c; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; margin-left: auto;">
+                            {{ $pendingDisputesCount }}
+                        </span>
+                    @endif
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.tickets.index') }}" class="{{ request()->routeIs('platform-admin.tickets*') ? 'active' : '' }}">
-                <i class="fas fa-headset"></i><span class="nav-text">{{ __('platform.pusat_bantuan') }}</span>
-                @php
-                    $pendingTicketsCount = \App\Services\PlatformAdminService::getPendingTicketsCount();
-                @endphp
-                @if($pendingTicketsCount > 0)
-                    <span style="background: #ef4444; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; margin-left: auto;">
-                        {{ $pendingTicketsCount }}
-                    </span>
-                @endif
-            </a>
+            @if(Auth::user()->hasPermission('tickets.view'))
+                <a href="{{ route('platform-admin.tickets.index') }}" class="{{ request()->routeIs('platform-admin.tickets*') ? 'active' : '' }}">
+                    <i class="fas fa-headset"></i><span class="nav-text">{{ __('platform.pusat_bantuan') }}</span>
+                    @php
+                        $pendingTicketsCount = \App\Services\PlatformAdminService::getPendingTicketsCount();
+                    @endphp
+                    @if($pendingTicketsCount > 0)
+                        <span style="background: #ef4444; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 10px; margin-left: auto;">
+                            {{ $pendingTicketsCount }}
+                        </span>
+                    @endif
+                </a>
+            @endif
 
-            <a href="{{ route('platform-admin.settings.index') }}" class="{{ request()->routeIs('platform-admin.settings*') ? 'active' : '' }}">
-                <i class="fas fa-cog"></i><span class="nav-text">{{ __('sidebar.platform_settings') }}</span>
-            </a>
+            @if(Auth::user()->hasPermission('settings.finance.view'))
+                <a href="{{ route('platform-admin.settings.finance') }}" class="{{ request()->routeIs('platform-admin.settings.finance') ? 'active' : '' }}">
+                    <i class="fas fa-coins"></i><span class="nav-text">Pengaturan Keuangan</span>
+                </a>
+            @endif
+
+            @if(Auth::user()->hasPermission('announcements.view'))
+                <a href="{{ route('platform-admin.settings.announcements') }}" class="{{ request()->routeIs('platform-admin.settings.announcements') ? 'active' : '' }}">
+                    <i class="fas fa-bullhorn"></i><span class="nav-text">Pengumuman</span>
+                </a>
+            @endif
+
+            @if(Auth::user()->hasPermission('settings.emergency.view'))
+                <a href="{{ route('platform-admin.settings.emergency.index') }}" class="{{ request()->routeIs('platform-admin.settings.emergency.index') ? 'active' : '' }}">
+                    <i class="fas fa-power-off"></i><span class="nav-text">Sakelar Darurat</span>
+                </a>
+            @endif
+
+            @if(Auth::user()->hasPermission('admins.manage'))
+                <a href="{{ route('platform-admin.admins.index') }}" class="{{ request()->routeIs('platform-admin.admins*') ? 'active' : '' }}">
+                    <i class="fas fa-user-shield"></i><span class="nav-text">Manajemen Admin</span>
+                </a>
+            @endif
         </div>
 
         <hr>

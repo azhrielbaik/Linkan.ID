@@ -1,0 +1,162 @@
+.admin-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 18px;
+}
+
+.admin-create-card {
+    margin-bottom: 24px;
+}
+
+.admin-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 4px;
+}
+
+.admin-role-update {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.admin-role-update .form-control {
+    min-width: 180px;
+    width: auto;
+}
+
+.admin-role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 9999px;
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #fed7aa;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.admin-role-badge i {
+    font-size: 10px;
+}
+
+.admin-table-card .table-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 10px;
+}
+
+.admin-table-card .table-card-header h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: #1e293b;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.admin-table-card .table-card-header h2 i {
+    color: #ed842c;
+}
+
+.admin-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.admin-alert-success {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+.admin-alert-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+.admin-alert ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.admin-empty-state {
+    color: #64748b;
+    text-align: center;
+    padding: 24px 12px;
+}
+
+.admin-action-hint {
+    color: #64748b;
+}
+
+.admin-modal-description {
+    margin-bottom: 16px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.admin-modal-password-group {
+    margin-bottom: 0;
+}
+
+.admin-modal-password-group label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-password-input-wrap {
+    position: relative;
+}
+
+.admin-password-input-wrap .form-control {
+    padding-right: 44px;
+}
+
+.admin-password-error {
+    display: none;
+    margin-top: 6px;
+    color: #dc2626;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+@media (max-width: 760px) {
+    .admin-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-form-actions {
+        justify-content: stretch;
+    }
+
+    .admin-form-actions .btn-filter {
+        width: 100%;
+    }
+
+    .admin-role-update {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .admin-role-update .form-control {
+        width: 100%;
+        min-width: 0;
+    }
+}

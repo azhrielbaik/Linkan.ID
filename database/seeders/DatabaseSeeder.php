@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(RbacSeeder::class);
+
         // User::factory(10)->create();
 
         $user = User::where('email', 'test@example.com')->first();

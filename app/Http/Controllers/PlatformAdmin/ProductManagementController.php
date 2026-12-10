@@ -5,6 +5,7 @@ namespace App\Http\Controllers\PlatformAdmin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PlatformAdmin\RestoreProductRequest;
 use App\Models\DigitalProduct;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
@@ -112,7 +113,7 @@ class ProductManagementController extends Controller
         $takedownCount = DigitalProduct::where('verification_status', 'approved')->where('is_active', false)->count();
 
         // List seller untuk dropdown filter
-        $sellers = User::where('role', '!=', 'admin_platform')
+        $sellers = User::whereNotIn('role', Role::platformAdminNames())
             ->whereHas('digitalProducts', function ($q) {
                 $q->where('verification_status', 'approved');
             })

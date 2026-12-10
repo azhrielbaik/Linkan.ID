@@ -64,7 +64,7 @@ class DashboardService
         $totalShortlinks = \App\Models\Shortlink::where('user_id', $user->id)->count();
         $activeMicrosite = ($appearance && $appearance->is_active) ? 1 : 1;
 
-        $announcements = \App\Models\BroadcastAnnouncement::where('is_active', true)->latest()->get();
+        $announcements = \App\Models\BroadcastAnnouncement::currentlyActive()->latest()->get();
 
         // Appeal Data
         $appealData = $this->getAppealData($user);
@@ -262,6 +262,10 @@ class DashboardService
         // 5. Broadcast Announcements Aktif
         $broadcasts = DB::table('broadcast_announcements')
             ->where('is_active', true)
+            ->where(function ($query) {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            })
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();

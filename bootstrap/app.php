@@ -5,6 +5,8 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\CheckSuspended;
 use App\Http\Middleware\Localization;
 use App\Http\Middleware\LogHttpRequests;
+use App\Http\Middleware\PermissionMiddleware;
+use App\Http\Middleware\PlatformAdminMiddleware;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -39,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->alias([
             'role' => RoleMiddleware::class,
+            'platform.admin' => PlatformAdminMiddleware::class,
+            'permission' => PermissionMiddleware::class,
             'check.suspended' => CheckSuspended::class,
             'admin.timeout' => AdminIdleTimeout::class,
         ]);

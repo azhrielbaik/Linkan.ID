@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\BroadcastAnnouncement;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -42,7 +43,7 @@ class DispatchBroadcastEmailsJob implements ShouldQueue
         try {
             $totalDispatched = 0;
 
-            User::where('role', '!=', 'admin_platform')
+            User::whereNotIn('role', Role::platformAdminNames())
                 ->whereNotNull('email')
                 ->select(['id', 'name', 'email'])
                 ->chunkById(250, function ($sellers) use (&$totalDispatched) {

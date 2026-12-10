@@ -54,8 +54,8 @@ class LoginController extends Controller
             $user = Auth::user();
             if ($user->role === 'admin_seller') {
                 return redirect()->route('admin.dashboard');
-            } elseif ($user->role === 'admin_platform') {
-                return redirect()->route('platform-admin.dashboard');
+            } elseif ($user->isPlatformAdmin()) {
+                return redirect()->route($user->platformAdminHomeRouteName());
             }
 
             return redirect()->intended('/');
@@ -118,8 +118,8 @@ class LoginController extends Controller
 
             if ($user->role === 'admin_seller') {
                 return redirect()->route('admin.dashboard');
-            } elseif ($user->role === 'admin_platform') {
-                return redirect()->route('platform-admin.dashboard');
+            } elseif ($user->isPlatformAdmin()) {
+                return redirect()->route($user->platformAdminHomeRouteName());
             }
 
             return redirect()->intended('/');
