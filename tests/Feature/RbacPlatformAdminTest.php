@@ -103,6 +103,7 @@ class RbacPlatformAdminTest extends TestCase
         $this->actingAs($superAdmin)
             ->get(route('platform-admin.admins.index'))
             ->assertOk()
+            ->assertSee('id="adminDetailModal"', false)
             ->assertSee('id="adminVerificationModal"', false)
             ->assertSee('id="create_admin_password"', false)
             ->assertDontSee('id="super_admin_password"', false);
@@ -141,13 +142,32 @@ class RbacPlatformAdminTest extends TestCase
             'role' => 'admin_content',
         ]);
 
-        $this->actingAs($superAdmin)
-            ->get(route('platform-admin.admins.show', $contentAdmin->id))
-            ->assertOk()
-            ->assertSee($contentAdmin->name)
-            ->assertSee('Nonaktifkan Admin')
-            ->assertSee('Reset Password')
-            ->assertSee('Cabut Semua Sesi');
+        $response = $this->actingAs($superAdmin)
+            ->getJson(route('platform-admin.admins.show', $contentAdmin->id));
+
+        $response->assertOk()
+            ->assertJsonPath('admin.name', $contentAdmin->name)
+            ->assertJsonPath('admin.role_label', 'Admin Konten')
+            ->assertJsonPath('admin.is_active', true)
+            ->assertJsonPath('admin.is_super_admin', false)
+            ->assertJsonStructure([
+                'admin' => [
+                    'name',
+                    'email',
+                    'role_label',
+                    'is_active',
+                    'last_login',
+                    'created_at',
+                    'session_count',
+                ],
+                'activity_logs',
+                'actions' => [
+                    'status_url',
+                    'reset_password_url',
+                    'revoke_sessions_url',
+                    'activity_url',
+                ],
+            ]);
     }
 
     public function test_super_admin_can_toggle_admin_status(): void

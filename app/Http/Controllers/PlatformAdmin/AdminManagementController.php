@@ -34,7 +34,7 @@ class AdminManagementController extends Controller
         return view('platformadmin.admins.index', compact('roles', 'admins'));
     }
 
-    public function show(int $id)
+    public function show(Request $request, int $id)
     {
         $admin = User::findOrFail($id);
 
@@ -57,6 +57,35 @@ class AdminManagementController extends Controller
         $sessionCount = DB::table('sessions')
             ->where('user_id', $admin->id)
             ->count();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'admin' => [
+                    'id' => $admin->id,
+                    'name' => $admin->name,
+                    'email' => $admin->email,
+                    'role_label' => $roleLabel,
+                    'is_super_admin' => $admin->role === 'admin_platform',
+                    'is_active' => $admin->platform_admin_is_active !== false,
+                    'created_at' => $admin->created_at->format('d M Y, H:i'),
+                    'last_login' => $lastLogin?->created_at?->format('d M Y, H:i') ?? '-',
+                    'session_count' => $sessionCount,
+                ],
+                'activity_logs' => $activityLogs->map(function (ActivityLog $log) {
+                    return [
+                        'created_at' => $log->created_at->format('d M Y, H:i'),
+                        'action' => $log->action,
+                        'description' => $log->description,
+                    ];
+                })->values(),
+                'actions' => [
+                    'status_url' => route('platform-admin.admins.status', $admin->id),
+                    'reset_password_url' => route('platform-admin.admins.reset-password', $admin->id),
+                    'revoke_sessions_url' => route('platform-admin.admins.sessions.revoke', $admin->id),
+                    'activity_url' => route('platform-admin.logs.activity', ['search' => $admin->email]),
+                ],
+            ]);
+        }
 
         return view('platformadmin.admins.show', compact(
             'admin',

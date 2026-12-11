@@ -132,6 +132,103 @@
     margin-left: auto;
 }
 
+.admin-detail-modal-container {
+    width: 760px;
+    max-width: 94%;
+}
+
+.admin-detail-modal-body {
+    max-height: 72vh;
+    overflow-y: auto;
+}
+
+.admin-detail-loading {
+    padding: 28px 0;
+    color: #64748b;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.admin-detail-loading i {
+    color: #ed842c;
+    margin-right: 6px;
+}
+
+.admin-detail-error {
+    padding: 14px 16px;
+    border: 1px solid #fecaca;
+    border-radius: 12px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.admin-detail-modal-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.admin-detail-modal-heading h2 {
+    margin: 0 0 4px;
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.admin-detail-modal-heading p {
+    margin: 0;
+    color: #64748b;
+    font-size: 12px;
+}
+
+.admin-detail-modal-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-detail-modal-section {
+    margin-top: 22px;
+}
+
+.admin-detail-modal-section > h3,
+.admin-detail-modal-section-header h3 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 12px;
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.admin-detail-modal-section > h3 i,
+.admin-detail-modal-section-header h3 i {
+    color: #ed842c;
+}
+
+.admin-detail-modal-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.admin-detail-modal-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-detail-modal-table {
+    margin-top: 4px;
+}
+
+.admin-detail-modal-table table {
+    margin-top: 0;
+}
+
 .admin-detail-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -312,7 +409,18 @@
         grid-template-columns: 1fr;
     }
 
+    .admin-detail-modal-grid,
+    .admin-detail-modal-actions {
+        grid-template-columns: 1fr;
+    }
+
     .admin-detail-role {
         margin-left: 60px;
+    }
+
+    .admin-detail-modal-heading,
+    .admin-detail-modal-section-header {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }
