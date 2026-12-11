@@ -89,8 +89,11 @@ Route::prefix('platform-admin')->name('platform-admin.')->middleware(['auth', 'p
 
     // Manajemen akun admin
     Route::get('/admins', [AdminManagementController::class, 'index'])->middleware('permission:admins.manage')->name('admins.index');
+    Route::get('/admins/{id}', [AdminManagementController::class, 'show'])->middleware('permission:admins.manage')->name('admins.show');
     Route::post('/admins', [AdminManagementController::class, 'store'])->middleware(['permission:admins.manage', 'throttle:10,1'])->name('admins.store');
-    Route::post('/admins/{id}/role', [AdminManagementController::class, 'updateRole'])->middleware(['permission:admins.manage', 'throttle:10,1'])->name('admins.role.update');
+    Route::post('/admins/{id}/status', [AdminManagementController::class, 'toggleStatus'])->middleware(['permission:admins.manage', 'throttle:10,1'])->name('admins.status');
+    Route::post('/admins/{id}/reset-password', [AdminManagementController::class, 'resetPassword'])->middleware(['permission:admins.manage', 'throttle:10,1'])->name('admins.reset-password');
+    Route::post('/admins/{id}/sessions/revoke', [AdminManagementController::class, 'revokeSessions'])->middleware(['permission:admins.manage', 'throttle:10,1'])->name('admins.sessions.revoke');
 
     // Manajemen Sengketa & Refund Pembeli
     Route::get('/disputes', [DisputeManagementController::class, 'index'])->middleware('permission:disputes.view')->name('disputes.index');

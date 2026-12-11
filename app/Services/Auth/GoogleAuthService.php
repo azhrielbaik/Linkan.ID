@@ -204,6 +204,12 @@ class GoogleAuthService
             if ($user->role === 'admin_seller') {
                 return redirect()->route('admin.dashboard');
             } elseif ($user->isPlatformAdmin()) {
+                if (! $user->isPlatformAdminActive()) {
+                    Auth::logout();
+
+                    return redirect()->route('login')->with('error', 'Akun admin platform ini dinonaktifkan.');
+                }
+
                 return redirect()->route($user->platformAdminHomeRouteName());
             }
 
@@ -265,6 +271,12 @@ class GoogleAuthService
                 if ($existingUser->role === 'admin_seller') {
                     return redirect()->route('admin.dashboard')->with('info', 'Akun Google Anda sudah terdaftar. Anda berhasil masuk ke dashboard.');
                 } elseif ($existingUser->isPlatformAdmin()) {
+                    if (! $existingUser->isPlatformAdminActive()) {
+                        Auth::logout();
+
+                        return redirect()->route('login')->with('error', 'Akun admin platform ini dinonaktifkan.');
+                    }
+
                     return redirect()->route($existingUser->platformAdminHomeRouteName());
                 }
 

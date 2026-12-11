@@ -15,7 +15,7 @@ class PlatformAdminMiddleware
             return redirect()->route('login');
         }
 
-        if (! Auth::user()->isPlatformAdmin()) {
+        if (! Auth::user()->isPlatformAdminActive()) {
             abort(403, 'Akses ditolak. Akun ini bukan akun admin platform.');
         }
 

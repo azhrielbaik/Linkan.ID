@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class RbacPlatformAdminTest extends TestCase
@@ -131,7 +132,25 @@ class RbacPlatformAdminTest extends TestCase
         ]);
     }
 
-    public function test_super_admin_can_update_role_specific_admin(): void
+    public function test_super_admin_can_view_admin_detail(): void
+    {
+        $superAdmin = User::factory()->create([
+            'role' => 'admin_platform',
+        ]);
+        $contentAdmin = User::factory()->create([
+            'role' => 'admin_content',
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->get(route('platform-admin.admins.show', $contentAdmin->id))
+            ->assertOk()
+            ->assertSee($contentAdmin->name)
+            ->assertSee('Nonaktifkan Admin')
+            ->assertSee('Reset Password')
+            ->assertSee('Cabut Semua Sesi');
+    }
+
+    public function test_super_admin_can_toggle_admin_status(): void
     {
         $superAdmin = User::factory()->create([
             'role' => 'admin_platform',
@@ -141,17 +160,89 @@ class RbacPlatformAdminTest extends TestCase
         ]);
 
         $response = $this->actingAs($superAdmin)
-            ->from(route('platform-admin.admins.index'))
-            ->post(route('platform-admin.admins.role.update', $contentAdmin->id), [
-                'role' => 'admin_support',
+            ->from(route('platform-admin.admins.show', $contentAdmin->id))
+            ->post(route('platform-admin.admins.status', $contentAdmin->id), [
                 'admin_password' => 'password',
             ]);
 
-        $response->assertRedirect(route('platform-admin.admins.index'));
+        $response->assertRedirect(route('platform-admin.admins.show', $contentAdmin->id));
         $response->assertSessionHas('success');
         $this->assertDatabaseHas('users', [
             'id' => $contentAdmin->id,
-            'role' => 'admin_support',
+            'platform_admin_is_active' => false,
+        ]);
+    }
+
+    public function test_inactive_admin_cannot_login(): void
+    {
+        User::factory()->create([
+            'email' => 'inactive-admin@example.com',
+            'password' => bcrypt('password123'),
+            'role' => 'admin_content',
+            'platform_admin_is_active' => false,
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => 'inactive-admin@example.com',
+            'password' => 'password123',
+        ]);
+
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHas('error');
+        $this->assertGuest();
+    }
+
+    public function test_super_admin_can_revoke_admin_sessions(): void
+    {
+        $superAdmin = User::factory()->create([
+            'role' => 'admin_platform',
+        ]);
+        $contentAdmin = User::factory()->create([
+            'role' => 'admin_content',
+        ]);
+
+        DB::table('sessions')->insert([
+            'id' => 'admin-session',
+            'user_id' => $contentAdmin->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Test',
+            'payload' => '',
+            'last_activity' => now()->timestamp,
+        ]);
+
+        $response = $this->actingAs($superAdmin)
+            ->from(route('platform-admin.admins.show', $contentAdmin->id))
+            ->post(route('platform-admin.admins.sessions.revoke', $contentAdmin->id), [
+                'admin_password' => 'password',
+            ]);
+
+        $response->assertRedirect(route('platform-admin.admins.show', $contentAdmin->id));
+        $response->assertSessionHas('success');
+        $this->assertDatabaseMissing('sessions', [
+            'id' => 'admin-session',
+        ]);
+    }
+
+    public function test_super_admin_can_request_admin_password_reset(): void
+    {
+        $superAdmin = User::factory()->create([
+            'role' => 'admin_platform',
+        ]);
+        $contentAdmin = User::factory()->create([
+            'role' => 'admin_content',
+        ]);
+
+        $response = $this->actingAs($superAdmin)
+            ->from(route('platform-admin.admins.show', $contentAdmin->id))
+            ->post(route('platform-admin.admins.reset-password', $contentAdmin->id), [
+                'admin_password' => 'password',
+            ]);
+
+        $response->assertRedirect(route('platform-admin.admins.show', $contentAdmin->id));
+        $response->assertSessionHas('success');
+        $this->assertDatabaseHas('password_reset_requests', [
+            'user_id' => $contentAdmin->id,
+            'email' => $contentAdmin->email,
         ]);
     }
 

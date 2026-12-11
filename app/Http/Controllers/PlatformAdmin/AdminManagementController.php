@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\PlatformAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\Auth\PasswordResetOtpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +17,8 @@ use Illuminate\Validation\Rule;
 
 class AdminManagementController extends Controller
 {
+    public function __construct(private PasswordResetOtpService $passwordResetOtpService) {}
+
     public function index()
     {
         $roles = Role::where('is_platform', true)
@@ -28,6 +32,39 @@ class AdminManagementController extends Controller
             ->get();
 
         return view('platformadmin.admins.index', compact('roles', 'admins'));
+    }
+
+    public function show(int $id)
+    {
+        $admin = User::findOrFail($id);
+
+        if (! $admin->isPlatformAdmin()) {
+            abort(404);
+        }
+
+        $activityLogs = ActivityLog::where('user_id', $admin->id)
+            ->latest()
+            ->limit(10)
+            ->get();
+
+        $lastLogin = ActivityLog::where('user_id', $admin->id)
+            ->where('action', 'user_login')
+            ->latest()
+            ->first();
+
+        $roleLabel = Role::where('name', $admin->role)->value('label') ?? $admin->role;
+
+        $sessionCount = DB::table('sessions')
+            ->where('user_id', $admin->id)
+            ->count();
+
+        return view('platformadmin.admins.show', compact(
+            'admin',
+            'activityLogs',
+            'lastLogin',
+            'sessionCount',
+            'roleLabel'
+        ));
     }
 
     public function store(Request $request)
@@ -73,46 +110,108 @@ class AdminManagementController extends Controller
         return back()->with('success', "Akun admin {$admin->name} berhasil ditambahkan.");
     }
 
-    public function updateRole(Request $request, int $id)
+    public function toggleStatus(Request $request, int $id)
     {
         $request->validate([
-            'role' => [
-                'required',
-                Rule::exists('roles', 'name')->where('is_platform', true),
-                Rule::notIn(['admin_platform']),
-            ],
             'admin_password' => 'required|string',
         ]);
 
-        if (! Hash::check($request->input('admin_password'), Auth::user()->password)) {
-            return back()->withInput()->with('error', 'Password Super Admin tidak sesuai.');
+        if (! $this->verifySuperAdminPassword($request)) {
+            return back()->with('error', 'Password Super Admin tidak sesuai.');
         }
 
         $admin = User::findOrFail($id);
 
         if ($admin->role === 'admin_platform') {
-            return back()->with('error', 'Role Super Admin tidak dapat diubah.');
+            return back()->with('error', 'Super Admin tidak dapat dinonaktifkan.');
         }
 
-        $oldRole = $admin->role;
-        $newRole = $request->input('role');
+        $newStatus = ! $admin->platform_admin_is_active;
 
-        DB::transaction(function () use ($admin, $oldRole, $newRole) {
-            $admin->role = $newRole;
+        DB::transaction(function () use ($admin, $newStatus) {
+            $admin->platform_admin_is_active = $newStatus;
             $admin->save();
 
+            if (! $newStatus) {
+                DB::table('sessions')->where('user_id', $admin->id)->delete();
+            }
+
             ActivityLogger::log(
-                'update_platform_admin_role',
-                "Mengubah role admin platform {$admin->name}: {$oldRole} -> {$newRole}",
+                'toggle_platform_admin_status',
+                "Mengubah status akun admin {$admin->name}: ".($newStatus ? 'aktif' : 'dinonaktifkan'),
                 [
                     'admin_id' => $admin->id,
-                    'old_role' => $oldRole,
-                    'new_role' => $newRole,
+                    'is_active' => $newStatus,
                 ]
             );
         });
 
-        return back()->with('success', "Role admin {$admin->name} berhasil diperbarui.");
+        return back()->with(
+            'success',
+            "Akun admin {$admin->name} berhasil ".($newStatus ? 'diaktifkan' : 'dinonaktifkan').'.'
+        );
+    }
+
+    public function resetPassword(Request $request, int $id)
+    {
+        $request->validate([
+            'admin_password' => 'required|string',
+        ]);
+
+        if (! $this->verifySuperAdminPassword($request)) {
+            return back()->with('error', 'Password Super Admin tidak sesuai.');
+        }
+
+        $admin = User::findOrFail($id);
+
+        if (! $admin->isPlatformAdmin()) {
+            abort(404);
+        }
+
+        $this->passwordResetOtpService->requestOtp($admin->email, $request->ip());
+
+        ActivityLogger::log(
+            'platform_admin_password_reset_requested',
+            "Meminta instruksi reset password untuk admin {$admin->name}.",
+            ['admin_id' => $admin->id]
+        );
+
+        return back()->with(
+            'success',
+            "Instruksi reset password telah dikirim ke {$admin->email} jika email tersebut terdaftar."
+        );
+    }
+
+    public function revokeSessions(Request $request, int $id)
+    {
+        $request->validate([
+            'admin_password' => 'required|string',
+        ]);
+
+        if (! $this->verifySuperAdminPassword($request)) {
+            return back()->with('error', 'Password Super Admin tidak sesuai.');
+        }
+
+        $admin = User::findOrFail($id);
+
+        if (! $admin->isPlatformAdmin()) {
+            abort(404);
+        }
+
+        $deleted = DB::table('sessions')->where('user_id', $admin->id)->delete();
+
+        ActivityLogger::log(
+            'platform_admin_revoke_sessions',
+            "Mencabut {$deleted} sesi login admin {$admin->name}.",
+            ['admin_id' => $admin->id, 'sessions_revoked' => $deleted]
+        );
+
+        return back()->with('success', "Berhasil mencabut {$deleted} sesi login admin {$admin->name}.");
+    }
+
+    private function verifySuperAdminPassword(Request $request): bool
+    {
+        return Hash::check($request->input('admin_password'), Auth::user()->password);
     }
 
     private function generateUsername(string $name): string

@@ -117,33 +117,15 @@
                                     <td>{{ $admin->name }}</td>
                                     <td>{{ $admin->email }}</td>
                                     <td>
-                                        @if($admin->role === 'admin_platform')
-                                            <span class="admin-role-badge">
-                                                <i class="fas fa-crown"></i> Super Admin
-                                            </span>
-                                        @else
-                                            <form action="{{ route('platform-admin.admins.role.update', $admin->id) }}" method="POST" class="admin-role-update" onsubmit="return false;">
-                                                @csrf
-                                                <input type="hidden" name="admin_password" class="admin-password-hidden">
-                                                <select name="role" class="form-control">
-                                                    @foreach($roles as $role)
-                                                        <option value="{{ $role->name }}" @selected($admin->role === $role->name)>
-                                                            {{ $role->label }}
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                                <button type="button" class="btn-filter" onclick="openAdminVerificationModal(this.form, 'mengubah role admin {{ addslashes($admin->name) }}')">
-                                                    Simpan
-                                                </button>
-                                            </form>
-                                        @endif
+                                        <span class="admin-role-badge">
+                                            <i class="fas fa-{{ $admin->role === 'admin_platform' ? 'crown' : 'user-shield' }}"></i>
+                                            {{ $admin->role === 'admin_platform' ? 'Super Admin' : ($roles->firstWhere('name', $admin->role)->label ?? $admin->role) }}
+                                        </span>
                                     </td>
                                     <td>
-                                        @if($admin->role === 'admin_platform')
-                                            -
-                                        @else
-                                            <span class="admin-action-hint">Role dapat diperbarui</span>
-                                        @endif
+                                        <a href="{{ route('platform-admin.admins.show', $admin->id) }}" class="btn-filter">
+                                            <i class="fas fa-eye"></i> Detail
+                                        </a>
                                     </td>
                                 </tr>
                             @empty

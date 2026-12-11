@@ -104,6 +104,153 @@
     color: #64748b;
 }
 
+.admin-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 16px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.admin-back-link:hover {
+    color: #ed842c;
+}
+
+.admin-detail-card,
+.admin-action-card {
+    margin-bottom: 24px;
+}
+
+.admin-detail-card .setting-card-header {
+    flex-wrap: wrap;
+}
+
+.admin-detail-role {
+    margin-left: auto;
+}
+
+.admin-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.admin-detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.admin-detail-item span {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.admin-detail-item strong {
+    color: #1e293b;
+    font-size: 13px;
+}
+
+.admin-status-active {
+    color: #16a34a !important;
+}
+
+.admin-status-inactive {
+    color: #dc2626 !important;
+}
+
+.admin-action-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.admin-action-grid form {
+    margin: 0;
+}
+
+.admin-action-button {
+    width: 100%;
+    min-height: 82px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.admin-action-button:hover {
+    border-color: #fed7aa;
+    background: #fff7ed;
+    transform: translateY(-1px);
+}
+
+.admin-action-button > i {
+    color: #ed842c;
+    font-size: 18px;
+    margin-top: 2px;
+}
+
+.admin-action-button span {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.admin-action-button strong {
+    color: #1e293b;
+    font-size: 13px;
+}
+
+.admin-action-button small {
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.admin-action-danger:hover {
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+
+.admin-action-danger > i {
+    color: #dc2626;
+}
+
+.admin-action-success:hover {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+
+.admin-action-success > i {
+    color: #16a34a;
+}
+
+.admin-activity-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #ed842c;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
 .admin-modal-description {
     margin-bottom: 16px;
     color: #64748b;
@@ -158,5 +305,14 @@
     .admin-role-update .form-control {
         width: 100%;
         min-width: 0;
+    }
+
+    .admin-detail-grid,
+    .admin-action-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-detail-role {
+        margin-left: 60px;
     }
 }

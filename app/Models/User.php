@@ -30,6 +30,7 @@ class User extends Authenticatable
         'avatar',
         'google_id',
         'role',
+        'platform_admin_is_active',
         'suspended_at',
         'suspended_until',
         'suspend_reason',
@@ -60,6 +61,7 @@ class User extends Authenticatable
             'is_link_active' => 'boolean',
             'suspended_at' => 'datetime',
             'suspended_until' => 'datetime',
+            'platform_admin_is_active' => 'boolean',
             'notification_preferences' => 'array',
             'last_email_change_requested_at' => 'datetime',
         ];
@@ -106,6 +108,11 @@ class User extends Authenticatable
         return Role::where('name', $this->role)
             ->where('is_platform', true)
             ->exists();
+    }
+
+    public function isPlatformAdminActive(): bool
+    {
+        return $this->isPlatformAdmin() && $this->platform_admin_is_active !== false;
     }
 
     public function hasPermission(string $permission): bool

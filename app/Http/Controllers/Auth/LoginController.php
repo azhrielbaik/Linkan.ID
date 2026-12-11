@@ -55,6 +55,12 @@ class LoginController extends Controller
             if ($user->role === 'admin_seller') {
                 return redirect()->route('admin.dashboard');
             } elseif ($user->isPlatformAdmin()) {
+                if (! $user->isPlatformAdminActive()) {
+                    Auth::logout();
+
+                    return redirect()->route('login')->with('error', 'Akun admin platform ini dinonaktifkan.');
+                }
+
                 return redirect()->route($user->platformAdminHomeRouteName());
             }
 
@@ -87,6 +93,12 @@ class LoginController extends Controller
 
         if (Auth::attempt($credentials)) {
             $user = Auth::user();
+
+            if ($user->isPlatformAdmin() && ! $user->isPlatformAdminActive()) {
+                Auth::logout();
+
+                return redirect()->route('login')->with('error', 'Akun admin platform ini dinonaktifkan.');
+            }
 
             if ($user->isSuspended()) {
                 Log::channel('auth')->warning('Suspended user attempted login', [
