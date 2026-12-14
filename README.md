@@ -77,6 +77,30 @@ php artisan serve
 
 Once running, access the application in your browser at `http://localhost:8000/id`.
 
+### Activity log retention and scheduler
+
+Activity logs older than 30 days are deleted daily at **02:00 Asia/Jakarta (WIB)**,
+independently of `APP_TIMEZONE`. Newer logs are retained. Successful deletions
+create an `auto_cleanup_logs` audit entry. Overlapping cleanup runs are prevented.
+
+For local development, `composer dev` starts the scheduler along with the server.
+If you use `php artisan serve` separately, also run `php artisan schedule:work`
+in another terminal. The computer and scheduler must remain running at the
+scheduled time; missed runs wait until the next daily schedule.
+
+On a Linux production server, configure cron to invoke the scheduler every minute
+(replace the project path and PHP executable as appropriate):
+
+```cron
+* * * * * cd /path/to/linkan-id && php artisan schedule:run >> /path/to/linkan-id/storage/logs/scheduler.log 2>&1
+```
+
+On Windows, configure Task Scheduler to run `php artisan schedule:run` every
+minute with the project directory as **Start in**, or keep `schedule:work` running.
+These scheduler entry points also run the other tasks in `routes/console.php`.
+Use `php artisan schedule:list` to inspect schedules without executing cleanup.
+The warning banner indicates log age and policy, not scheduler health.
+
 ### Evaluation Credentials
 When running with default seeders:
 - **Default Seed User**: `test@example.com` / `password`

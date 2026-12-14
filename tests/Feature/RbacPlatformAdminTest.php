@@ -12,6 +12,48 @@ class RbacPlatformAdminTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_user_management_excludes_all_platform_roles_from_lists_counts_and_suggestions(): void
+    {
+        \App\Models\Role::create([
+            'name' => 'admin_custom',
+            'label' => 'Custom Admin',
+            'is_platform' => true,
+        ]);
+        foreach (\App\Models\Role::platformAdminNames() as $role) {
+            User::factory()->create(['role' => $role, 'name' => 'Matching Admin']);
+            User::factory()->create([
+                'role' => $role,
+                'name' => 'Matching Suspended Admin',
+                'suspended_at' => now(),
+                'suspended_until' => null,
+            ]);
+        }
+        $active = User::factory()->create(['role' => 'admin_seller', 'name' => 'Matching Seller']);
+        $suspended = User::factory()->create([
+            'role' => 'admin_seller',
+            'name' => 'Matching Suspended Seller',
+            'suspended_at' => now(),
+            'suspended_until' => null,
+        ]);
+        $service = app(\App\Services\PlatformAdmin\UserSuspensionService::class);
+
+        foreach (['all' => [$active->id, $suspended->id], 'active' => [$active->id], 'suspended' => [$suspended->id]] as $filter => $ids) {
+            $data = $service->getUsersList('Matching', $filter, null, null, null);
+            $this->assertEqualsCanonicalizing($ids, $data['users']->pluck('id')->all());
+            $this->assertSame(count($ids), $data['users']->total());
+            $this->assertSame(2, $data['totalUsers']);
+            $this->assertSame(1, $data['totalActive']);
+            $this->assertSame(1, $data['totalSuspended']);
+        }
+
+        $this->assertEqualsCanonicalizing(
+            [$active->name, $suspended->name],
+            array_column($service->getSuggestions('Matching'), 'value')
+        );
+        $this->assertSame([], $service->getSuggestions('Matching Admin'));
+        $this->assertGreaterThan(0, User::whereIn('role', \App\Models\Role::platformAdminNames())->count());
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

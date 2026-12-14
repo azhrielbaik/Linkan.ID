@@ -130,7 +130,7 @@ class PlatformNotificationService
                 ];
             }
 
-            // 4. Peringatan Pembersihan Log (H-1) jika ada log berumur >= 29 hari
+            // 4. Pengingat retensi jika ada log berumur >= 29 hari
             $expiringLogsCount = DB::table('activity_logs')
                 ->where('created_at', '<=', Carbon::now()->subDays(29))
                 ->count();
@@ -140,12 +140,12 @@ class PlatformNotificationService
                 $notifications[] = [
                     'id' => $logNotifId,
                     'type' => 'log_cleanup',
-                    'title' => 'Pembersihan Log (H-1)',
+                    'title' => 'Pembersihan Log (Retensi 30 Hari)',
                     'seller_name' => 'Sistem Platform',
                     'url' => route('platform-admin.logs.activity.export-archive'),
-                    'time_ago' => 'Besok 02:00',
+                    'time_ago' => 'Setiap hari 02:00 WIB',
                     'timestamp' => time(),
-                    'message' => "{$expiringLogsCount} log (> 29 hari) akan dibersihkan otomatis besok pkl 02:00. Klik untuk mengunduh cadangan CSV.",
+                    'message' => "{$expiringLogsCount} log berusia >= 29 hari. Log berusia lebih dari 30 hari dijadwalkan dihapus setiap hari pukul 02:00 WIB. Klik untuk mengunduh cadangan CSV.",
                 ];
             }
 

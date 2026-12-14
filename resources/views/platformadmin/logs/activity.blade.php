@@ -87,7 +87,7 @@
                 </a>
             </div>
 
-            {{-- Peringatan Pembersihan Log Bulanan (H-1) --}}
+            {{-- Pengingat retensi log aktivitas --}}
             @if(isset($expiringLogsCount) && $expiringLogsCount > 0)
                 <div class="log-cleanup-banner" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fde68a; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.08);">
                     <div style="display: flex; align-items: center; gap: 14px;">
@@ -96,10 +96,10 @@
                         </div>
                         <div>
                             <div style="font-size: 14px; font-weight: 700; color: #92400e; margin-bottom: 2px;">
-                                Peringatan Pembersihan Log Bulanan (H-1)
+                                Pembersihan Log Aktivitas (Retensi 30 Hari)
                             </div>
                             <div style="font-size: 13px; color: #b45309;">
-                                Terdapat <strong>{{ number_format($expiringLogsCount, 0, ',', '.') }}</strong> baris log aktivitas (&ge; 29 hari) yang dijadwalkan dibersihkan otomatis besok pukul 02:00 WIB. Anda dapat mencadangkannya sekarang.
+                                Terdapat <strong>{{ number_format($expiringLogsCount, 0, ',', '.') }}</strong> baris log aktivitas berusia &ge; 29 hari. Log berusia lebih dari 30 hari dijadwalkan dihapus setiap hari pukul 02:00 WIB. Anda dapat mencadangkannya sekarang.
                             </div>
                         </div>
                     </div>

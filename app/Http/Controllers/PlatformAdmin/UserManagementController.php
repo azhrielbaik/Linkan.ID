@@ -62,7 +62,7 @@ class UserManagementController extends Controller
     {
         $user = User::findOrFail($id);
 
-        if ($user->role === PlatformAdminService::ROLE_PLATFORM_ADMIN) {
+        if ($user->isPlatformAdmin()) {
             return back()->with('error', 'Tidak dapat men-suspend akun Platform Admin.');
         }
 
@@ -77,7 +77,7 @@ class UserManagementController extends Controller
     {
         $user = User::findOrFail($id);
 
-        if ($user->hasRole('admin_platform')) {
+        if ($user->isPlatformAdmin()) {
             return back()->with('error', 'Tidak dapat mengubah status akun sesama Platform Admin.');
         }
 

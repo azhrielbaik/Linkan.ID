@@ -2,6 +2,7 @@
 
 namespace App\Services\PlatformAdmin;
 
+use App\Models\Role;
 use App\Models\SuspensionAppeal;
 use App\Models\User;
 use App\Services\ActivityLogger;
@@ -22,9 +23,10 @@ class UserSuspensionService
      */
     public function getUsersList($search, $filter, $startDate, $endDate, $appealStatus)
     {
+        $adminRoles = array_unique([self::ROLE_PLATFORM_ADMIN, ...Role::platformAdminNames()]);
         $query = User::with(['suspensionAppeals' => function ($q) {
             $q->where('status', 'pending')->latest()->limit(1);
-        }])->where('role', '!=', self::ROLE_PLATFORM_ADMIN);
+        }])->whereNotIn('role', $adminRoles);
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -58,25 +60,26 @@ class UserSuspensionService
 
         $users = $query->orderBy('created_at', 'desc')->paginate(15)->withQueryString();
 
-        $totalUsers = User::where('role', '!=', self::ROLE_PLATFORM_ADMIN)->count();
-        $totalActive = User::where('role', '!=', self::ROLE_PLATFORM_ADMIN)->where(function ($q) {
+        $totalUsers = User::whereNotIn('role', $adminRoles)->count();
+        $totalActive = User::whereNotIn('role', $adminRoles)->where(function ($q) {
             $q->whereNull('suspended_at')
                 ->orWhere(function ($sub) {
                     $sub->whereNotNull('suspended_until')->where('suspended_until', '<=', now());
                 });
         })->count();
-        $totalSuspended = User::where('role', '!=', self::ROLE_PLATFORM_ADMIN)->whereNotNull('suspended_at')->where(function ($q) {
+        $totalSuspended = User::whereNotIn('role', $adminRoles)->whereNotNull('suspended_at')->where(function ($q) {
             $q->whereNull('suspended_until')
                 ->orWhere('suspended_until', '>', now());
         })->count();
 
         // Appeals
-        $appealsQuery = SuspensionAppeal::with('user')->latest();
+        $userAppeals = SuspensionAppeal::whereHas('user', fn ($query) => $query->whereNotIn('role', $adminRoles));
+        $appealsQuery = (clone $userAppeals)->with('user')->latest();
         if ($appealStatus) {
             $appealsQuery->where('status', $appealStatus);
         }
         $appeals = $appealsQuery->paginate(15, ['*'], 'appeals_page')->withQueryString();
-        $pendingAppealsCount = SuspensionAppeal::where('status', 'pending')->count();
+        $pendingAppealsCount = (clone $userAppeals)->where('status', 'pending')->count();
 
         return compact('users', 'totalUsers', 'totalActive', 'totalSuspended', 'appeals', 'pendingAppealsCount');
     }
@@ -86,7 +89,7 @@ class UserSuspensionService
      */
     public function getSuggestions(string $q): array
     {
-        $users = User::where('role', '!=', self::ROLE_PLATFORM_ADMIN)
+        $users = User::whereNotIn('role', array_unique([self::ROLE_PLATFORM_ADMIN, ...Role::platformAdminNames()]))
             ->where(function ($query) use ($q) {
                 $query->where('name', 'like', "%{$q}%")
                     ->orWhere('email', 'like', "%{$q}%");
