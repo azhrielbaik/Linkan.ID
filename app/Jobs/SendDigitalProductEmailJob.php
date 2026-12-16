@@ -17,6 +17,10 @@ class SendDigitalProductEmailJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    public int $tries = 3;
+
+    public int $timeout = 30;
+
     protected $product;
 
     protected $transaction;
@@ -38,7 +42,7 @@ class SendDigitalProductEmailJob implements ShouldQueue
                 'product_id' => $this->product->id,
                 'recipient_email' => $this->transaction->buyer_email,
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::channel('jobs')->error('Failed to send digital product email', [
                 'job' => 'SendDigitalProductEmailJob',
                 'product_id' => $this->product->id,
@@ -47,8 +51,13 @@ class SendDigitalProductEmailJob implements ShouldQueue
                 'attempt_number' => $this->attempts(),
             ]);
 
-            // Retry job jika gagal
-            $this->release(300); // Retry setelah 5 menit
+            if ($this->attempts() < $this->tries) {
+                $this->release(60);
+
+                return;
+            }
+
+            $this->fail($e);
         }
     }
 
