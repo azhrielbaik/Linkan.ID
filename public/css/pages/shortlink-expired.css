@@ -1,0 +1,320 @@
+/*
+ * Shortlink Expired Page Styles
+ * Dedicated to: resources/views/public/shortlinks/expired.blade.php
+ */
+
+:root {
+    --paper: #f6f2ec;
+    --sheet: #ffffff;
+    --ink: #1c1917;
+    --ink-muted: #57534e;
+    --ink-soft: #a8a29e;
+    --rule: #e5ded4;
+    --rule-dashed: #d6cdc0;
+    --shadow-paper: #ebe3d7;
+    --slot-bg: #fcfaf7;
+    --accent: #f26522;
+    --accent-deep: #c84b11;
+    --accent-tint: #fff1e8;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100svh;
+    padding: 28px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Ticket Container */
+.ticket {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    background: var(--sheet);
+    border: 1.5px solid var(--ink);
+    border-radius: 6px 32px 6px 32px;
+    box-shadow: 7px 7px 0 0 var(--shadow-paper);
+    animation: ticketSettle 0.38s var(--ease-out) both;
+}
+
+/* Ticket Header */
+.ticket-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 30px;
+    border-bottom: 1px solid var(--rule);
+}
+
+.brand-logo {
+    height: 21px;
+    width: auto;
+    display: block;
+}
+
+.http-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent-deep);
+}
+
+.http-code::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--accent);
+    transform: rotate(45deg);
+}
+
+/* Ticket Body & Hourglass */
+.ticket-body {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 28px;
+    padding: 36px 30px 34px;
+}
+
+.ticket-title {
+    margin: 0 0 12px;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+}
+
+.expired-desc {
+    margin: 0;
+    max-width: 36ch;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--ink-muted);
+}
+
+.expired-desc strong {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    background: linear-gradient(transparent 62%, var(--accent-tint) 62%);
+    border-bottom: 2px solid var(--accent);
+    padding: 0 2px;
+    word-break: break-all;
+}
+
+.hourglass-slot {
+    width: 82px;
+    height: 82px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1.5px dashed var(--rule-dashed);
+    border-radius: 18px 4px 18px 4px;
+    background: var(--slot-bg);
+}
+
+.hourglass {
+    width: 48px;
+    height: 48px;
+    display: block;
+    transform-origin: center;
+    animation: hourglassFlip 4s var(--ease-in-out) infinite;
+}
+
+.sand-top {
+    transform-origin: 32px 32px;
+    animation: sandDrain 4s linear infinite;
+}
+
+.sand-bottom {
+    transform-origin: 32px 52px;
+    animation: sandFill 4s linear infinite;
+}
+
+.sand-stream {
+    transform-origin: 32px 32px;
+    animation: sandStream 4s linear infinite;
+}
+
+/* Perforation & Footer Stub */
+.perforation {
+    position: relative;
+    height: 0;
+    border-top: 1.5px dashed var(--rule-dashed);
+    margin: 0 14px;
+}
+
+.perforation::before,
+.perforation::after {
+    content: '';
+    position: absolute;
+    top: -11px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 1.5px solid var(--ink);
+}
+
+.perforation::before {
+    left: -24px;
+    clip-path: inset(0 0 0 50%);
+}
+
+.perforation::after {
+    right: -24px;
+    clip-path: inset(0 50% 0 0);
+}
+
+.ticket-stub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    padding: 18px 30px 22px;
+    font-family: var(--font-mono);
+}
+
+.stub-label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.stub-value {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.stub-accent {
+    color: var(--accent-deep);
+}
+
+/* Animations */
+@keyframes ticketSettle {
+    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes hourglassFlip {
+    0%, 76% { transform: rotate(0deg); }
+    94%, 100% { transform: rotate(180deg); }
+}
+
+@keyframes sandDrain {
+    0% { transform: scaleY(1) scaleX(1); }
+    72%, 100% { transform: scaleY(0.05) scaleX(0.3); }
+}
+
+@keyframes sandFill {
+    0% { transform: scaleY(0.08) scaleX(0.6); }
+    72%, 100% { transform: scaleY(1) scaleX(1); }
+}
+
+@keyframes sandStream {
+    0%, 70% { opacity: 1; transform: scaleY(1); }
+    76%, 100% { opacity: 0; transform: scaleY(0); }
+}
+
+@keyframes softFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* Responsive */
+@media (max-width: 520px) {
+    body {
+        padding: 20px 14px;
+    }
+
+    .ticket {
+        border-radius: 6px 24px 6px 24px;
+        box-shadow: 5px 5px 0 0 var(--shadow-paper);
+    }
+
+    .ticket-head {
+        padding: 16px 22px;
+    }
+
+    .ticket-body {
+        grid-template-columns: 1fr;
+        gap: 22px;
+        padding: 28px 22px 26px;
+    }
+
+    .hourglass-slot {
+        order: -1;
+        width: 68px;
+        height: 68px;
+    }
+
+    .hourglass {
+        width: 40px;
+        height: 40px;
+    }
+
+    .ticket-title {
+        font-size: 25px;
+    }
+
+    .ticket-stub {
+        padding: 16px 22px 18px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+    .ticket {
+        animation: softFade 0.2s ease both;
+    }
+
+    .hourglass,
+    .sand-top,
+    .sand-bottom,
+    .sand-stream {
+        animation: none;
+    }
+
+    .sand-top {
+        transform: scaleY(0.18) scaleX(0.5);
+    }
+
+    .sand-stream {
+        opacity: 0;
+    }
+}
+
