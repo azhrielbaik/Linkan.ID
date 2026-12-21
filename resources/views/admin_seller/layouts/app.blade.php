@@ -159,7 +159,7 @@
         (function() {
             function triggerToast() {
                 if (typeof window.showSuccessToast === 'function') {
-                    window.showSuccessToast("{!! addslashes(session('success')) !!}");
+                    window.showSuccessToast(@json(session('success')));
                 }
             }
             triggerToast();

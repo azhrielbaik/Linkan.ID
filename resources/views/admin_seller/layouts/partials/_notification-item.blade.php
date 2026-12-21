@@ -3,7 +3,7 @@
     $type = $item['type'] ?? 'default';
     $status = $item['status'] ?? 'default';
     $isSuccess = in_array($status, ['success', 'completed', 'approved']);
-    $isDanger = in_array($status, ['failed', 'rejected', 'suspended']);
+    $isDanger = in_array($status, ['failed', 'rejected', 'suspended', 'out_of_stock']);
 
     $iconMap = [
         'transaction'  => $isSuccess ? 'fas fa-shopping-cart' : 'fas fa-clock',
@@ -11,6 +11,7 @@
         'system_alert' => 'fas fa-exclamation-triangle',
         'appeal'       => 'fas fa-balance-scale',
         'broadcast'    => 'fas fa-bullhorn',
+        'out_of_stock' => 'fas fa-box-open',
     ];
     $icon = $iconMap[$type] ?? 'fas fa-bell';
 

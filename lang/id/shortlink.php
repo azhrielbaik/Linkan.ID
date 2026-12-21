@@ -84,5 +84,8 @@ return [
     'password' => 'Kata Sandi',
     'enter_password' => 'Masukkan kata sandi...',
     'open_link' => 'Buka Tautan',
+    'expired_title' => 'Tautan Kadaluwarsa',
+    'expired_desc' => 'Tautan pendek :url sudah melewati batas waktu akses dan tidak dapat dibuka lagi.',
+    'expired_at_label' => 'Berakhir pada',
     'filter_oldest' => 'Terlama',
 ];

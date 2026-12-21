@@ -46,6 +46,21 @@ class CheckoutController extends Controller
     {
         $request->validated();
 
+        $product = DigitalProduct::find($request->product_id);
+        if (! $product) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Produk tidak ditemukan.',
+            ], 404);
+        }
+
+        if (! $product->hasEnoughStock((int) $request->qty)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $this->checkoutService->stockUnavailableMessage($product),
+            ], 422);
+        }
+
         session()->put("cart.qty.{$request->product_id}", $request->qty);
         if ($request->has('price')) {
             session()->put("cart.price.{$request->product_id}", $request->price);
@@ -109,8 +124,25 @@ class CheckoutController extends Controller
         }
 
         $qty = $request->isMethod('post')
-            ? $request->qty
-            : session("cart.qty.$id", 1);
+            ? (int) $request->qty
+            : (int) session("cart.qty.$id", 1);
+
+        if (! $product->hasEnoughStock($qty)) {
+            if ($request->isMethod('get') && ! $product->isOutOfStock() && $product->hasStockLimit()) {
+                $qty = max(1, (int) $product->quantity);
+                session()->put("cart.qty.$id", $qty);
+            } else {
+                $message = $this->checkoutService->stockUnavailableMessage($product);
+                if ($request->expectsJson() || $request->ajax()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $message,
+                    ], 422);
+                }
+
+                return back()->with('error', $message);
+            }
+        }
 
         $customPrice = session("cart.price.$id");
 
@@ -135,15 +167,22 @@ class CheckoutController extends Controller
             $request->validated();
 
             if ($totalPrice == 0) {
-                $transaction = $this->checkoutService->storeTransaction([
-                    'order_id' => $orderId,
-                    'transaction_status' => 'success',
-                    'product_id' => $product->id,
-                    'buyer_email' => $request->email,
-                    'buyer_name' => $request->name,
-                    'qty' => $qty,
-                    'total_price' => 0,
-                ]);
+                try {
+                    $transaction = $this->checkoutService->storeTransaction([
+                        'order_id' => $orderId,
+                        'transaction_status' => 'success',
+                        'product_id' => $product->id,
+                        'buyer_email' => $request->email,
+                        'buyer_name' => $request->name,
+                        'qty' => $qty,
+                        'total_price' => 0,
+                    ]);
+                } catch (\DomainException $e) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $e->getMessage(),
+                    ], 422);
+                }
 
                 $redirectUrl = null;
                 $buyerUser = User::where('email', $transaction->buyer_email)->first();
@@ -229,7 +268,14 @@ class CheckoutController extends Controller
     {
         $data = $request->validated();
 
-        $transaction = $this->checkoutService->storeTransaction($data);
+        try {
+            $transaction = $this->checkoutService->storeTransaction($data);
+        } catch (\DomainException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
 
         $redirectUrl = null;
         $buyerUser = User::where('email', $transaction->buyer_email)->first();

@@ -71,6 +71,7 @@
     data-route-social-delete="{{ url(app()->getLocale() . '/admin/elements/social') }}"
     data-route-social-store="{{ route('admin.elements.social.store', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"
     data-route-dp-store="{{ route('admin.elements.digital-product.store', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"
+    data-route-dp-upload="{{ route('admin.elements.digital-product.upload-deliverable', [], false) }}"
     data-route-dp-pin="{{ route('admin.elements.digital-product.pin') }}"
     data-route-dp-delete="{{ url(app()->getLocale() . '/admin/elements/digital-product') }}"
     data-route-order-update="{{ route('admin.elements.order.update', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"

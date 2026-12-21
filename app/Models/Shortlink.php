@@ -5,10 +5,50 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Hash;
 
 class Shortlink extends Model
 {
+    public const RESERVED_SLUGS = [
+        'login',
+        'register',
+        'logout',
+        'checkout',
+        'product',
+        'bantuan',
+        'review',
+        'pricing',
+        'faq',
+        'about',
+        'contact',
+        'forgot-password',
+        'verify-otp',
+        'create-new-password',
+        'password-reset-success',
+        'admin',
+        'platform-admin',
+        'auth',
+        'lang',
+        'track-click',
+        'midtrans',
+        'midtrans-callback',
+        'cart',
+        'transaction',
+        'api',
+        'storage',
+        'dashboard',
+        'settings',
+        'microsites',
+        'shortlinks',
+        'p',
+        'up',
+        'id',
+        'en',
+    ];
+
     protected $fillable = ['user_id', 'slug', 'destination', 'title', 'description', 'password', 'expires_at'];
+
+    protected $hidden = ['password'];
 
     protected $casts = [
         'user_id' => 'integer',
@@ -23,5 +63,40 @@ class Shortlink extends Model
     public function clicks(): HasMany
     {
         return $this->hasMany(ShortlinkClick::class);
+    }
+
+    public function hasPassword(): bool
+    {
+        return is_string($this->password) && $this->password !== '';
+    }
+
+    public function isPasswordHashed(): bool
+    {
+        return $this->hasPassword() && password_get_info($this->password)['algo'] !== null;
+    }
+
+    public function matchesPassword(string $input): bool
+    {
+        if (! $this->hasPassword()) {
+            return false;
+        }
+
+        if ($this->isPasswordHashed()) {
+            return Hash::check($input, $this->password);
+        }
+
+        return hash_equals($this->password, $input);
+    }
+
+    public function unlockToken(): string
+    {
+        return hash('sha256', (string) $this->password);
+    }
+
+    public function hasSafeDestination(): bool
+    {
+        $scheme = strtolower((string) parse_url((string) $this->destination, PHP_URL_SCHEME));
+
+        return in_array($scheme, ['http', 'https'], true);
     }
 }

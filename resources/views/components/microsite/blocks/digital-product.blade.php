@@ -7,6 +7,10 @@
                     ? 'Rp ' . number_format($digitalProduct->price, 0, ',', '.') 
                     : 'Mulai dari Rp ' . number_format($digitalProduct->price_min, 0, ',', '.');
     $deliverableText = $digitalProduct->deliverable_type === 'upload' ? 'File Upload' : 'Tautan Akses';
+    $stockLabel = ! $digitalProduct->hasStockLimit()
+        ? __('microsite.unlimited')
+        : ($digitalProduct->isOutOfStock() ? __('microsite.out_of_stock') : $digitalProduct->quantity.' pcs');
+    $stockColor = $digitalProduct->isOutOfStock() ? '#dc2626' : '#0f172a';
 @endphp
 <div id="{{ $elementId }}" class="draggable-element-block {{ $isActive ? '' : 'block-inactive' }}" data-element-type="digital_product" data-db-id="{{ $digitalProduct->id }}">
     <div class="block-item-card js-toggle-edit-form" data-type="DigitalProduct" data-target-id="{{ $elementId }}">
@@ -52,7 +56,7 @@
                     </button>
                 </div>
                 <div style="padding: 16px;">
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
                         <div>
                             <span style="display: block; font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Harga</span>
                             <span style="font-weight: 600; color: #0f172a;">{{ $priceDisplay }}</span>
@@ -60,6 +64,10 @@
                         <div>
                             <span style="display: block; font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Tipe Pengiriman</span>
                             <span style="font-weight: 600; color: #0f172a;">{{ $deliverableText }}</span>
+                        </div>
+                        <div>
+                            <span style="display: block; font-size: 11px; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">{{ __('microsite.stock') }}</span>
+                            <span style="font-weight: 600; color: {{ $stockColor }};">{{ $stockLabel }}</span>
                         </div>
                     </div>
                     <div style="margin-top: 16px; padding-top: 16px; border-top: 1px dashed #e2e8f0;">

@@ -84,5 +84,8 @@ return [
     'password' => 'Password',
     'enter_password' => 'Enter password...',
     'open_link' => 'Open Link',
+    'expired_title' => 'Link Expired',
+    'expired_desc' => 'Shortlink :url has passed its access time limit and can no longer be opened.',
+    'expired_at_label' => 'Expired at',
     'filter_oldest' => 'Oldest',
 ];

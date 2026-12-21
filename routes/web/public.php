@@ -39,4 +39,4 @@ Route::post('/review/{token}', [PublicReviewController::class, 'store'])->middle
 
 // Password-protected shortlink
 Route::get('/p/{slug}', [PublicShortlinkController::class, 'passwordForm'])->name('shortlink.password.form');
-Route::post('/p/{slug}', [PublicShortlinkController::class, 'verifyPassword'])->name('shortlink.password.verify');
+Route::post('/p/{slug}', [PublicShortlinkController::class, 'verifyPassword'])->middleware('throttle:10,1')->name('shortlink.password.verify');

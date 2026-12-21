@@ -22,7 +22,7 @@
              data-created="{{ $link->created_at->format('d M Y, H:i') }}"
              data-updated="{{ $link->updated_at->format('d M Y, H:i') }}"
              data-slug="{{ $link->slug }}"
-             data-password="{{ $link->password }}"
+             data-has-password="{{ $link->hasPassword() ? '1' : '0' }}"
              data-expires="{{ $link->expires_at ? $link->expires_at->format('Y-m-d\TH:i') : '' }}"
         >
             <!-- Mobile Link Icon -->

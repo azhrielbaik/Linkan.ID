@@ -35,14 +35,17 @@ class PublicShortlinkController extends Controller
             abort(404, 'Tautan tidak ditemukan.');
         }
 
-        if ($shortlink->expires_at && now()->greaterThan($shortlink->expires_at)) {
-            abort(410, 'Tautan ini telah kedaluwarsa.');
+        if ($this->isExpired($shortlink)) {
+            return $this->expiredResponse($shortlink);
         }
 
-        if ($shortlink->password) {
+        if ($shortlink->hasPassword()) {
             $sessionKey = 'unlocked_shortlink_'.$shortlink->id;
-            if (! session()->has($sessionKey)) {
-                return redirect()->route('shortlink.password.form', ['slug' => $slug]);
+            $storedToken = (string) $request->session()->get($sessionKey, '');
+            if (! hash_equals($shortlink->unlockToken(), $storedToken)) {
+                return redirect()
+                    ->route('shortlink.password.form', ['slug' => $shortlink->slug])
+                    ->header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
             }
         }
 
@@ -53,25 +56,53 @@ class PublicShortlinkController extends Controller
     {
         $shortlink = Shortlink::where('slug', $slug)->firstOrFail();
 
-        if ($shortlink->expires_at && now()->greaterThan($shortlink->expires_at)) {
-            abort(410, 'Tautan ini telah kedaluwarsa.');
+        if ($this->isExpired($shortlink)) {
+            return $this->expiredResponse($shortlink);
         }
 
-        return view('public.shortlinks.password', compact('shortlink'));
+        return response()
+            ->view('public.shortlinks.password', compact('shortlink'))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     }
 
     public function verifyPassword(Request $request, $slug)
     {
         $shortlink = Shortlink::where('slug', $slug)->firstOrFail();
 
-        $request->validate(['password' => 'required']);
+        if ($this->isExpired($shortlink)) {
+            return $this->expiredResponse($shortlink);
+        }
 
-        if ($request->password === $shortlink->password) {
-            session(['unlocked_shortlink_'.$shortlink->id => true]);
+        $validated = $request->validate([
+            'password' => 'required|string|max:128',
+        ]);
 
-            return redirect('/'.$slug);
+        if ($shortlink->matchesPassword($validated['password'])) {
+            if (! $shortlink->isPasswordHashed()) {
+                $shortlink->forceFill([
+                    'password' => \Illuminate\Support\Facades\Hash::make($validated['password']),
+                ])->save();
+            }
+
+            $request->session()->regenerate();
+            $request->session()->put('unlocked_shortlink_'.$shortlink->id, $shortlink->unlockToken());
+
+            return redirect('/'.$shortlink->slug)
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
         }
 
         return back()->withErrors(['password' => 'Kata sandi salah.']);
+    }
+
+    private function isExpired(Shortlink $shortlink): bool
+    {
+        return $shortlink->expires_at !== null && now()->greaterThan($shortlink->expires_at);
+    }
+
+    private function expiredResponse(Shortlink $shortlink)
+    {
+        return response()
+            ->view('public.shortlinks.expired', compact('shortlink'), 410)
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     }
 }

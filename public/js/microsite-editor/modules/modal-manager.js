@@ -59,6 +59,10 @@
             const btnNext = document.getElementById('btnNextStep1');
             if (btnNext) btnNext.disabled = true;
 
+            if (typeof window.resetMicrositeAliasCheck === 'function') {
+                window.resetMicrositeAliasCheck();
+            }
+
             goToStep(1);
         }
     }

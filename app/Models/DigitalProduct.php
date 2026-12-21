@@ -45,10 +45,42 @@ class DigitalProduct extends Model
 
     protected $casts = [
         'media_files' => 'array',
+        'has_quantity_limit' => 'boolean',
+        'quantity' => 'integer',
+        'quantity_min' => 'integer',
         'is_scheduled' => 'boolean',
         'start_time' => 'datetime',
         'end_time' => 'datetime',
     ];
+
+    public function hasStockLimit(): bool
+    {
+        return (bool) $this->has_quantity_limit;
+    }
+
+    public function isOutOfStock(): bool
+    {
+        return $this->hasStockLimit() && (int) ($this->quantity ?? 0) <= 0;
+    }
+
+    public function hasEnoughStock(int $requestedQty): bool
+    {
+        if (! $this->hasStockLimit()) {
+            return true;
+        }
+
+        return $requestedQty > 0 && (int) ($this->quantity ?? 0) >= $requestedQty;
+    }
+
+    public function decrementStock(int $qty): void
+    {
+        if (! $this->hasStockLimit() || $qty <= 0) {
+            return;
+        }
+
+        $remaining = max(0, (int) ($this->quantity ?? 0) - $qty);
+        $this->update(['quantity' => $remaining]);
+    }
 
     // ✅ Tambahkan ini
     public function user()

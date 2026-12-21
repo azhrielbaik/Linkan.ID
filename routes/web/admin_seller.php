@@ -34,6 +34,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
 
     // My Linkan (microsite builder)
     Route::get('/microsites', [MicrositeController::class, 'index'])->name('microsites.index');
+    Route::get('/microsites/check-alias', [MicrositeController::class, 'checkAlias'])->middleware('throttle:60,1')->name('microsites.check-alias');
     Route::post('/microsites', [MicrositeController::class, 'store'])->name('microsites.store');
     Route::delete('/microsites/{id}', [MicrositeController::class, 'destroy'])->name('microsites.destroy');
 
@@ -60,6 +61,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::delete('/elements/social/{id}', [SocialMediaElementController::class, 'destroy'])->name('elements.social.destroy');
 
     Route::post('/elements/digital-product/pin', [DigitalProductElementController::class, 'pinExisting'])->name('elements.digital-product.pin');
+    Route::post('/elements/digital-product/upload-deliverable', [DigitalProductElementController::class, 'uploadDeliverable'])->name('elements.digital-product.upload-deliverable');
     Route::post('/elements/digital-product', [DigitalProductElementController::class, 'store'])->name('elements.digital-product.store');
     Route::delete('/elements/digital-product/{id}', [DigitalProductElementController::class, 'destroy'])->name('elements.digital-product.destroy');
 

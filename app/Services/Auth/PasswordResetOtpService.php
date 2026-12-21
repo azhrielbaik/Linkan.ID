@@ -18,6 +18,47 @@ use Illuminate\Support\Str;
 
 class PasswordResetOtpService
 {
+    private const OTP_EXPIRY_MINUTES = 5;
+
+    private const MAX_MAIL_ATTEMPTS = 2;
+
+    private function sendOtpMailWithRetry(string $email, string $otp, string $userName, int $expiresMinutes): void
+    {
+        $attempt = 0;
+
+        while (true) {
+            $attempt++;
+
+            try {
+                Mail::to($email)->send(new ResetPasswordOtpMail($otp, $userName, $expiresMinutes));
+
+                return;
+            } catch (Exception $e) {
+                $isTransientTimeout = $this->isTransientMailConnectionError($e);
+
+                if (! $isTransientTimeout || $attempt >= self::MAX_MAIL_ATTEMPTS) {
+                    throw $e;
+                }
+
+                Log::warning('SMTP timeout saat kirim OTP, mencoba ulang...', [
+                    'attempt' => $attempt,
+                    'error' => $e->getMessage(),
+                ]);
+                usleep(300000);
+            }
+        }
+    }
+
+    private function isTransientMailConnectionError(Exception $e): bool
+    {
+        $message = strtolower($e->getMessage());
+
+        return str_contains($message, 'connection could not be established')
+            || str_contains($message, 'timed out')
+            || str_contains($message, 'stream_socket_client')
+            || str_contains($message, 'connection reset');
+    }
+
     public function requestOtp(string $email, string $ip): array
     {
         $normalizedEmail = strtolower(trim($email));
@@ -50,7 +91,7 @@ class PasswordResetOtpService
 
         $otp = str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
         $resetToken = Str::random(64);
-        $expiresMinutes = 1;
+        $expiresMinutes = self::OTP_EXPIRY_MINUTES;
 
         $resetRequest = DB::transaction(function () use ($user, $resetToken, $otp, $expiresMinutes) {
             PasswordResetRequest::where('user_id', $user->id)
@@ -61,7 +102,7 @@ class PasswordResetOtpService
                     'resolved_at' => now(),
                 ]);
 
-            $resetRequest = PasswordResetRequest::create([
+            return PasswordResetRequest::create([
                 'user_id' => $user->id,
                 'email' => $user->email,
                 'reset_token_hash' => hash('sha256', $resetToken),
@@ -71,26 +112,34 @@ class PasswordResetOtpService
                 'expires_at' => now()->addMinutes($expiresMinutes),
                 'resolved_at' => now(),
             ]);
-
-            ActivityLogger::log(
-                'password_reset_otp_sent',
-                "Kode OTP verifikasi reset password dikirimkan ke {$user->email}.",
-                ['user_id' => $user->id, 'email' => $user->email]
-            );
-
-            return $resetRequest;
         });
 
         try {
-            Mail::to($user->email)->send(new ResetPasswordOtpMail($otp, $user->name ?? 'Pengguna', $expiresMinutes));
+            $this->sendOtpMailWithRetry($user->email, $otp, $user->name ?? 'Pengguna', $expiresMinutes);
         } catch (Exception $e) {
-            Log::error('Gagal mengirim email OTP Reset Password: '.$e->getMessage());
+            Log::error('Gagal mengirim email OTP Reset Password: '.$e->getMessage(), [
+                'user_id' => $user->id,
+                'reset_request_id' => $resetRequest->id,
+            ]);
+
+            $resetRequest->update([
+                'status' => 'rejected',
+                'admin_notes' => 'Gagal mengirim email OTP melalui SMTP',
+                'resolved_at' => now(),
+            ]);
 
             return [
-                'success' => true,
-                'message' => 'Jika email terdaftar, instruksi reset password akan dikirim.',
+                'success' => false,
+                'mail_failed' => true,
+                'message' => 'Kode OTP gagal dikirim karena kendala koneksi ke server email. Silakan coba lagi.',
             ];
         }
+
+        ActivityLogger::log(
+            'password_reset_otp_sent',
+            "Kode OTP verifikasi reset password dikirimkan ke {$user->email}.",
+            ['user_id' => $user->id, 'email' => $user->email]
+        );
 
         return [
             'success' => true,
@@ -190,26 +239,41 @@ class PasswordResetOtpService
             'reason' => 'Permintaan ulang kode OTP reset password',
             'otp_hash' => Hash::make($otp),
             'status' => 'approved',
-            'expires_at' => now()->addMinute(),
+            'expires_at' => now()->addMinutes(self::OTP_EXPIRY_MINUTES),
             'resolved_at' => now(),
         ]);
 
         try {
-            Mail::to($resetRequest->email)->send(new ResetPasswordOtpMail(
+            $this->sendOtpMailWithRetry(
+                $resetRequest->email,
                 $otp,
                 $resetRequest->user->name ?? 'Pengguna',
-                1
-            ));
+                self::OTP_EXPIRY_MINUTES
+            );
         } catch (Exception $e) {
-            Log::error('Gagal mengirim ulang email OTP Reset Password: '.$e->getMessage());
-            $newRequest->update(['status' => 'rejected', 'resolved_at' => now()]);
+            Log::error('Gagal mengirim ulang email OTP Reset Password: '.$e->getMessage(), [
+                'user_id' => $resetRequest->user_id,
+                'reset_request_id' => $newRequest->id,
+            ]);
+            $newRequest->update([
+                'status' => 'rejected',
+                'admin_notes' => 'Gagal mengirim ulang email OTP melalui SMTP',
+                'resolved_at' => now(),
+            ]);
 
             return [
                 'success' => false,
-                'message' => 'Jika kode belum diterima, silakan coba lagi setelah beberapa saat.',
+                'mail_failed' => true,
+                'message' => 'Kode OTP gagal dikirim karena kendala koneksi ke server email. Silakan coba lagi.',
                 'token' => $token,
             ];
         }
+
+        ActivityLogger::log(
+            'password_reset_otp_sent',
+            "Kode OTP verifikasi reset password dikirim ulang ke {$resetRequest->email}.",
+            ['user_id' => $resetRequest->user_id, 'email' => $resetRequest->email]
+        );
 
         return [
             'success' => true,

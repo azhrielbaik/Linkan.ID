@@ -45,6 +45,10 @@ class ForgotPasswordController extends Controller
                 ->with('status', $result['message']);
         }
 
+        if (! empty($result['mail_failed'])) {
+            return back()->withInput()->with('otp_failed', $result['message']);
+        }
+
         return back()->withInput()->with('status', $result['message']);
     }
 
