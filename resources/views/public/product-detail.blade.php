@@ -41,7 +41,7 @@
                 '@type' => 'Offer',
                 'priceCurrency' => 'IDR',
                 'price' => number_format((float) ($product->price ?? 0), 2, '.', ''),
-                'availability' => 'https://schema.org/InStock',
+                'availability' => $product->isOutOfStock() ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
                 'url' => $canonicalUrl,
                 'seller' => [
                     '@type' => 'Person',
@@ -712,19 +712,36 @@
                 <div class="reviews">(236 reviews)</div>
             </div>
             
+            @php
+                $hasStockLimit = $product->hasStockLimit();
+                $availableStock = $hasStockLimit ? max(0, (int) ($product->quantity ?? 0)) : null;
+                $isOutOfStock = $product->isOutOfStock();
+            @endphp
+
             <div class="qty-wrap">
                 <div class="label">QTY:</div>
                 <div class="qty-selector">
-                    <button type="button" class="qty-btn" onclick="updateMainQty(-1)">-</button>
-                    <input type="text" id="mainQtyInput" class="qty-input" value="1" readonly>
-                    <button type="button" class="qty-btn" onclick="updateMainQty(1)">+</button>
+                    <button type="button" class="qty-btn" {{ $isOutOfStock ? 'disabled' : '' }} onclick="updateMainQty(-1)">-</button>
+                    <input type="text" id="mainQtyInput" class="qty-input" value="{{ $isOutOfStock ? 0 : 1 }}" readonly>
+                    <button type="button" class="qty-btn" {{ $isOutOfStock ? 'disabled' : '' }} onclick="updateMainQty(1)">+</button>
                 </div>
+                <span style="margin-left: 12px; font-size: 13px; color: {{ $isOutOfStock ? '#dc2626' : '#64748b' }}; font-weight: {{ $isOutOfStock ? '600' : '500' }};">
+                    @if($isOutOfStock)
+                        {{ __('microsite.out_of_stock') }}
+                    @else
+                        {{ __('microsite.remaining_stock') }}: {{ $hasStockLimit ? $availableStock : __('microsite.unlimited') }}
+                    @endif
+                </span>
             </div>
             
             <div class="action-buttons">
-                <!-- Link to trigger modal via JS -->
-                <a href="{{ route('track.click', ['link_id' => $user->username, 'target' => $product->platform_url ?? '#'], false) }}" class="btn-buy" id="btnBuyNow">Buy Now</a>
-                <a href="{{ route('track.click', ['link_id' => $user->username, 'target' => $product->platform_url ?? '#'], false) }}" class="btn-cart" id="btnAddToCart">Add to Cart</a>
+                @if($isOutOfStock)
+                    <button type="button" class="btn-buy" disabled aria-disabled="true" style="background: #94a3b8; cursor: not-allowed; opacity: 0.9;">{{ __('microsite.out_of_stock') }}</button>
+                @else
+                    <!-- Link to trigger modal via JS -->
+                    <a href="{{ route('track.click', ['link_id' => $user->username, 'target' => $product->platform_url ?? '#'], false) }}" class="btn-buy" id="btnBuyNow">Buy Now</a>
+                    <a href="{{ route('track.click', ['link_id' => $user->username, 'target' => $product->platform_url ?? '#'], false) }}" class="btn-cart" id="btnAddToCart">Add to Cart</a>
+                @endif
             </div>
             
             <div class="delivery-info">
@@ -758,12 +775,15 @@
     const price = {{ $currentPrice }};
     
     // Main page QTY Logic
-    let mainQty = 1;
+    const maxStock = {{ $hasStockLimit ? $availableStock : 'null' }};
+    let mainQty = {{ $isOutOfStock ? 0 : 1 }};
     const mainQtyInput = document.getElementById('mainQtyInput');
     
     function updateMainQty(change) {
-        if (mainQty + change >= 1) {
-            mainQty += change;
+        if (maxStock === 0) return;
+        const nextQty = mainQty + change;
+        if (nextQty >= 1 && (maxStock === null || nextQty <= maxStock)) {
+            mainQty = nextQty;
             mainQtyInput.value = mainQty;
             syncModalQty();
         }
@@ -823,8 +843,10 @@
         cartModal.style.display = 'block';
     }
 
-    document.getElementById('btnBuyNow').addEventListener('click', openModal);
-    document.getElementById('btnAddToCart').addEventListener('click', openModal);
+    const btnBuyNow = document.getElementById('btnBuyNow');
+    const btnAddToCart = document.getElementById('btnAddToCart');
+    if (btnBuyNow) btnBuyNow.addEventListener('click', openModal);
+    if (btnAddToCart) btnAddToCart.addEventListener('click', openModal);
 
     function closeModal() {
         cartModal.style.display = 'none';

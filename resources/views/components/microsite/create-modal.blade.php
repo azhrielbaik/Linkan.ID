@@ -26,9 +26,9 @@
                 </div>
             </div>
 
-            <form action="{{ route('admin.microsites.store') }}" method="POST" id="newMicrositeForm">
+            <form action="{{ route('admin.microsites.store', [], false) }}" method="POST" id="newMicrositeForm" data-turbo="false" data-check-alias-url="{{ route('admin.microsites.check-alias', [], false) }}" data-has-validation-errors="{{ ($errors->has('alias') || $errors->has('title') || $errors->has('purpose') || $errors->has('bio')) ? '1' : '0' }}" data-alias-error="{{ $errors->first('alias') }}">
                 @csrf
-                <input type="hidden" name="purpose" id="selectedPurpose" value="">
+                <input type="hidden" name="purpose" id="selectedPurpose" value="{{ old('purpose', '') }}">
 
                 <!-- STEP 1: PURPOSE SELECTION (SINGLE PAGE VIEW) -->
                 <div class="wizard-step-content active" id="wizardStep1">
@@ -147,7 +147,10 @@
                             <label class="field-label">{{ __('microsite.microsite_address') }} <span class="required-asterisk">*</span></label>
                             <div style="display: flex; align-items: stretch; width: 100%;">
                                 <span style="background-color: #f3f4f6; border: 1px solid #d1d5db; border-right: none; border-top-left-radius: 0.375rem; border-bottom-left-radius: 0.375rem; padding: 0.5rem 0.75rem; color: #4b5563; font-size: 0.875rem; white-space: nowrap; display: flex; align-items: center;">linkan.id/</span>
-                                <input type="text" name="alias" id="micrositeAliasInput" class="form-control-input" style="border-top-left-radius: 0; border-bottom-left-radius: 0; flex: 1;" placeholder="alamat-anda" maxlength="12" value="{{ old('alias', Auth::user()->username) }}" required>
+                                <input type="text" name="alias" id="micrositeAliasInput" class="form-control-input" style="border-top-left-radius: 0; border-bottom-left-radius: 0; flex: 1;" placeholder="alamat-anda" maxlength="12" value="{{ old('alias', '') }}" autocomplete="off" required>
+                            </div>
+                            <div id="micrositeAliasStatus" role="status" aria-live="polite" style="font-size: 0.78rem; margin-top: 6px; font-weight: 500; display: {{ $errors->has('alias') ? 'block' : 'none' }}; color: {{ $errors->has('alias') ? '#dc2626' : '#6b7280' }};">
+                                @error('alias'){{ $message }}@enderror
                             </div>
                             <small style="color: #6b7280; font-size: 0.75rem; margin-top: 4px; display: block;">{{ __('microsite.address_helper') }}</small>
                         </div>
@@ -163,7 +166,7 @@
                         <button type="button" class="btn-action-secondary" onclick="goToStep(1)">
                             <i class="fas fa-arrow-left" class="wizard-icon-back"></i> Kembali
                         </button>
-                        <button type="submit" class="btn-action-primary">
+                        <button type="submit" class="btn-action-primary" id="btnSubmitNewMicrosite">
                             <i class="fas fa-brush" class="wizard-icon-back"></i> {{ __('admin.create_microsite_btn') }}
                         </button>
                     </div>
@@ -175,33 +178,239 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const nameInput = document.getElementById('micrositeNameInput');
-    const aliasInput = document.getElementById('micrositeAliasInput');
+(function () {
+    function initCreateMicrositeAliasCheck() {
+        const form = document.getElementById('newMicrositeForm');
+        const nameInput = document.getElementById('micrositeNameInput');
+        const aliasInput = document.getElementById('micrositeAliasInput');
+        const aliasStatus = document.getElementById('micrositeAliasStatus');
+        const submitBtn = document.getElementById('btnSubmitNewMicrosite');
+        const checkAliasUrl = form ? form.dataset.checkAliasUrl : '';
 
-    if (nameInput && aliasInput) {
-        // Hanya auto-generate jika alias masih sama dengan default/kosong
-        let isManuallyEdited = false;
-        
-        aliasInput.addEventListener('input', function() {
-            isManuallyEdited = true;
-            let slug = this.value
+        if (!form || !aliasInput || !aliasStatus || !submitBtn) return;
+        if (form.dataset.aliasCheckBound === '1') return;
+        form.dataset.aliasCheckBound = '1';
+
+        let isManuallyEdited = aliasInput.value.trim().length > 0;
+        let aliasAvailable = false;
+        let lastCheckedAlias = '';
+        let requestSeq = 0;
+        let debounceTimer = null;
+        let activeController = null;
+
+        function slugifyAlias(raw) {
+            return String(raw || '')
                 .toLowerCase()
                 .replace(/[^a-z0-9-]/g, '-')
-                .replace(/-+/g, '-');
-            this.value = slug.substring(0, 12);
+                .replace(/-+/g, '-')
+                .substring(0, 12);
+        }
+
+        function setAliasFeedback(state, message) {
+            aliasStatus.style.display = message ? 'block' : 'none';
+            aliasStatus.textContent = message || '';
+
+            if (state === 'available') {
+                aliasStatus.style.color = '#059669';
+                aliasInput.style.borderColor = '#10b981';
+                submitBtn.disabled = false;
+            } else if (state === 'unavailable') {
+                aliasStatus.style.color = '#dc2626';
+                aliasInput.style.borderColor = '#ef4444';
+                submitBtn.disabled = true;
+            } else if (state === 'checking') {
+                aliasStatus.style.color = '#64748b';
+                aliasInput.style.borderColor = '#cbd5e1';
+                submitBtn.disabled = true;
+            } else {
+                aliasInput.style.borderColor = '';
+                submitBtn.disabled = true;
+            }
+        }
+
+        function resetAliasCheckState() {
+            clearTimeout(debounceTimer);
+            if (activeController) {
+                activeController.abort();
+                activeController = null;
+            }
+            requestSeq++;
+            isManuallyEdited = false;
+            aliasAvailable = false;
+            lastCheckedAlias = '';
+            aliasInput.value = '';
+            setAliasFeedback('idle', '');
+        }
+
+        window.resetMicrositeAliasCheck = resetAliasCheckState;
+
+        async function verifyAliasAvailability(force = false) {
+            const alias = aliasInput.value.trim().toLowerCase();
+
+            if (!alias) {
+                requestSeq++;
+                if (activeController) {
+                    activeController.abort();
+                    activeController = null;
+                }
+                aliasAvailable = false;
+                lastCheckedAlias = '';
+                setAliasFeedback('idle', '');
+                return false;
+            }
+
+            if (!force && alias === lastCheckedAlias && !activeController) {
+                return aliasAvailable;
+            }
+
+            if (activeController) {
+                activeController.abort();
+            }
+            const controller = new AbortController();
+            activeController = controller;
+            const seq = ++requestSeq;
+
+            setAliasFeedback('checking', 'Memeriksa ketersediaan alamat microsite...');
+
+            try {
+                const url = `${checkAliasUrl}?alias=${encodeURIComponent(alias)}`;
+                const response = await fetch(url, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    signal: controller.signal
+                });
+
+                if (seq !== requestSeq) return false;
+
+                if (!response.ok) {
+                    aliasAvailable = false;
+                    lastCheckedAlias = '';
+                    setAliasFeedback('unavailable', 'Gagal memeriksa ketersediaan alamat. Silakan coba lagi.');
+                    return false;
+                }
+
+                const data = await response.json();
+                if (seq !== requestSeq) return false;
+
+                lastCheckedAlias = alias;
+                aliasAvailable = Boolean(data.available);
+                setAliasFeedback(aliasAvailable ? 'available' : 'unavailable', data.message || '');
+                return aliasAvailable;
+            } catch (err) {
+                if (err.name === 'AbortError' || seq !== requestSeq) return false;
+                aliasAvailable = false;
+                lastCheckedAlias = '';
+                setAliasFeedback('unavailable', 'Gagal memeriksa ketersediaan alamat. Periksa koneksi Anda.');
+                return false;
+            } finally {
+                if (seq === requestSeq) {
+                    activeController = null;
+                }
+            }
+        }
+
+        function scheduleAliasCheck() {
+            aliasAvailable = false;
+            lastCheckedAlias = '';
+            clearTimeout(debounceTimer);
+            if (!aliasInput.value.trim()) {
+                if (activeController) {
+                    activeController.abort();
+                    activeController = null;
+                }
+                requestSeq++;
+                setAliasFeedback('idle', '');
+                return;
+            }
+            setAliasFeedback('checking', 'Memeriksa ketersediaan alamat microsite...');
+            debounceTimer = setTimeout(() => verifyAliasAvailability(false), 300);
+        }
+
+        aliasInput.addEventListener('input', function () {
+            isManuallyEdited = true;
+            this.value = slugifyAlias(this.value);
+            scheduleAliasCheck();
         });
 
-        nameInput.addEventListener('input', function() {
-            if (!isManuallyEdited) {
-                let slug = this.value
-                    .toLowerCase()
-                    .replace(/[^a-z0-9-]/g, '-')
-                    .replace(/-+/g, '-')
-                    .replace(/^-|-$/g, '');
-                aliasInput.value = slug.substring(0, 12);
+        aliasInput.addEventListener('focus', function () {
+            const alias = this.value.trim().toLowerCase();
+            if (alias && alias !== lastCheckedAlias && !activeController) {
+                verifyAliasAvailability(true);
             }
         });
+
+        if (nameInput) {
+            nameInput.addEventListener('input', function () {
+                if (!isManuallyEdited) {
+                    aliasInput.value = slugifyAlias(this.value).replace(/^-|-$/g, '');
+                    scheduleAliasCheck();
+                }
+            });
+        }
+
+        function handleEnterStep2() {
+            if (!aliasInput.value.trim() && nameInput && nameInput.value.trim()) {
+                aliasInput.value = slugifyAlias(nameInput.value).replace(/^-|-$/g, '');
+            }
+            if (aliasInput.value.trim()) {
+                verifyAliasAvailability(true);
+            } else {
+                setAliasFeedback('idle', '');
+            }
+        }
+
+        const btnNextStep1 = document.getElementById('btnNextStep1');
+        const dotStep2 = document.getElementById('dotStep2');
+        if (btnNextStep1) btnNextStep1.addEventListener('click', handleEnterStep2);
+        if (dotStep2) dotStep2.addEventListener('click', handleEnterStep2);
+
+        // Awal: disable tombol submit sampai alamat terbukti tersedia
+        if (!aliasInput.value.trim()) {
+            setAliasFeedback('idle', '');
+        }
+
+        form.addEventListener('submit', async function (event) {
+            const alias = aliasInput.value.trim().toLowerCase();
+            if (!alias) {
+                event.preventDefault();
+                setAliasFeedback('unavailable', 'Alamat microsite wajib diisi.');
+                aliasInput.focus();
+                return;
+            }
+
+            if (!aliasAvailable || alias !== lastCheckedAlias || activeController) {
+                event.preventDefault();
+                const ok = await verifyAliasAvailability(true);
+                if (ok) {
+                    form.submit();
+                } else {
+                    aliasInput.focus();
+                }
+            }
+        });
+
+        if (form.dataset.hasValidationErrors === '1') {
+            const modalOverlay = document.getElementById('newMicrositeModalOverlay');
+            if (modalOverlay) {
+                modalOverlay.classList.add('active');
+                document.body.style.overflow = 'hidden';
+                if (typeof window.goToStep === 'function') {
+                    window.goToStep(2);
+                }
+            }
+            const initialAliasError = form.dataset.aliasError || '';
+            if (initialAliasError) {
+                setAliasFeedback('unavailable', initialAliasError);
+            }
+        }
     }
-});
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initCreateMicrositeAliasCheck);
+    } else {
+        initCreateMicrositeAliasCheck();
+    }
+
+    document.addEventListener('turbo:load', initCreateMicrositeAliasCheck);
+})();
 </script>

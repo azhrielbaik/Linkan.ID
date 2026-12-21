@@ -285,6 +285,9 @@ class DashboardService
             ];
         }
 
+        // 6. Out-of-Stock Product Alerts (termasuk info asal microsite)
+        $notifications = array_merge($notifications, $this->buildOutOfStockNotifications($user));
+
         // Urutkan berdasarkan timestamp terbaru
         usort($notifications, function ($a, $b) {
             return $b['timestamp'] - $a['timestamp'];
@@ -325,5 +328,73 @@ class DashboardService
         foreach ($keys as $key) {
             $this->markNotificationRead($user, (string) $key);
         }
+    }
+
+    /**
+     * Build out-of-stock alerts including which microsite(s) host each product.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildOutOfStockNotifications(User $user): array
+    {
+        $outOfStockProducts = DigitalProduct::where('user_id', $user->id)
+            ->where('has_quantity_limit', true)
+            ->where(function ($query) {
+                $query->whereNull('quantity')
+                    ->orWhere('quantity', '<=', 0);
+            })
+            ->where('is_active', true)
+            ->orderBy('updated_at', 'desc')
+            ->limit(10)
+            ->get();
+
+        if ($outOfStockProducts->isEmpty()) {
+            return [];
+        }
+
+        $appearances = \App\Models\Appearance::where('user_id', $user->id)
+            ->get(['id', 'title', 'name', 'alias', 'blocks_order']);
+
+        $notifications = [];
+
+        foreach ($outOfStockProducts as $product) {
+            $matchedMicrosites = [];
+            $firstAppearanceId = null;
+
+            foreach ($appearances as $appearance) {
+                if (in_array((int) $product->id, $appearance->getDigitalProductIds(), true)) {
+                    $label = trim(strip_tags((string) ($appearance->title ?: $appearance->name ?: $appearance->alias)));
+                    $matchedMicrosites[] = $appearance->alias
+                        ? "{$label} (linkan.id/{$appearance->alias})"
+                        : $label;
+                    $firstAppearanceId ??= $appearance->id;
+                }
+            }
+
+            $micrositeText = ! empty($matchedMicrosites)
+                ? 'Microsite: '.implode(', ', $matchedMicrosites)
+                : 'Belum terpasang di microsite';
+
+            $targetUrl = $firstAppearanceId
+                ? route('admin.microsites.index', ['mode' => 'edit', 'id' => $firstAppearanceId])
+                : route('admin.digital-products.index');
+
+            $notifications[] = [
+                'id' => 'oos_'.$product->id,
+                'type' => 'out_of_stock',
+                'status' => 'out_of_stock',
+                'title' => 'Stok Produk Habis!',
+                'message' => "Stok habis: {$product->title} — {$micrositeText}. Segera tambah stok agar dapat dibeli kembali.",
+                'product_id' => $product->id,
+                'product_title' => $product->title,
+                'microsites' => $matchedMicrosites,
+                'avatar_url' => null,
+                'url' => $targetUrl,
+                'time_ago' => \Carbon\Carbon::parse($product->updated_at)->diffForHumans(),
+                'timestamp' => strtotime((string) $product->updated_at),
+            ];
+        }
+
+        return $notifications;
     }
 }

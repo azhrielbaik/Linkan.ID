@@ -1,5 +1,5 @@
 <aside id="sl-panel">
-    <form id="panel-form" method="POST" class="sl-panel-form">
+    <form id="panel-form" method="POST" class="sl-panel-form" data-turbo="false" data-update-url-template="{{ route('admin.shortlinks.update', ['shortlink' => '__ID__'], false) }}">
         @csrf
         @method('PUT')
         
@@ -141,7 +141,14 @@
             <h4 class="section-title panel-edit-title">{{ __('shortlink.set_password_title') }}</h4>
             <div class="form-group">
                 <label class="panel-form-label">{{ __('shortlink.password_label') }}</label>
-                <input type="text" name="password" id="panel-input-password" placeholder="{{ __('shortlink.password_placeholder') }}" class="panel-form-input">
+                <input type="password" name="password" id="panel-input-password" autocomplete="new-password" maxlength="128" placeholder="{{ __('shortlink.password_placeholder') }}" class="panel-form-input">
+                <small id="panel-password-hint" style="display: block; margin-top: 6px; font-size: 12px; color: #64748b;"></small>
+            </div>
+            <div class="form-group" id="panel-remove-password-wrap" style="display: none; margin-top: 12px;">
+                <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #dc2626; font-weight: 600; cursor: pointer;">
+                    <input type="checkbox" name="remove_password" id="panel-remove-password" value="1">
+                    Hapus kunci kata sandi saat ini
+                </label>
             </div>
             <div class="panel-form-actions">
                 <button type="submit" class="preview-btn panel-btn-primary"><i class="fas fa-save icon-mr-8"></i> {{ __('shortlink.save_changes') }}</button>

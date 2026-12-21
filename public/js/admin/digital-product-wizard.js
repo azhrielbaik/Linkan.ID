@@ -10,8 +10,10 @@
         title: '',
         description: '',
         files: [], // Media
-        deliverableType: 'upload', // 'upload', 'gdrive', 'external'
+        deliverableType: 'upload', // 'upload', 'external'
         deliverableFile: null,
+        uploadedDeliverablePath: null,
+        isUploadingDeliverable: false,
         deliverableUrl: '',
         priceType: 'fixed', // 'fixed', 'pwyw'
         priceFixed: 0,
@@ -19,6 +21,11 @@
         priceMax: '',
         qtyMin: 1,
         qtyMax: '',
+        qtyLimitType: 'unlimited',
+        hadStockLimit: false,
+        currentStock: 0,
+        stockAdjustType: 'add',
+        stockAdjustAmount: '',
         isScheduled: false,
         startTime: '',
         endTime: ''
@@ -308,6 +315,8 @@
         dpFormState.existingPlatformFile = null;
         dpFormState.deliverableType = 'upload';
         dpFormState.deliverableFile = null;
+        dpFormState.uploadedDeliverablePath = null;
+        dpFormState.isUploadingDeliverable = false;
         dpFormState.deliverableUrl = '';
         dpFormState.priceType = 'fixed';
         dpFormState.priceFixed = '';
@@ -315,6 +324,11 @@
         dpFormState.priceMax = '';
         dpFormState.qtyMin = 1;
         dpFormState.qtyMax = '';
+        dpFormState.qtyLimitType = 'unlimited';
+        dpFormState.hadStockLimit = false;
+        dpFormState.currentStock = 0;
+        dpFormState.stockAdjustType = 'add';
+        dpFormState.stockAdjustAmount = '';
         dpFormState.isScheduled = false;
         dpFormState.startTime = '';
         dpFormState.endTime = '';
@@ -339,7 +353,13 @@
         document.getElementById('dpMaxPrice').value = '';
         document.getElementById('dpMinQty').value = 1;
         document.getElementById('dpMaxQty').value = '';
+        const adjustInput = document.getElementById('dpStockAdjustAmount');
+        if (adjustInput) adjustInput.value = '';
+        setDpStockAdjustmentType('add');
         changeDpPriceType('fixed');
+        const unlimitedRadio = document.querySelector('input[name="dpQtyLimitType"][value="unlimited"]');
+        if (unlimitedRadio) unlimitedRadio.checked = true;
+        changeDpQtyLimitType('unlimited');
 
         document.getElementById('dpEnableSchedule').checked = false;
         document.getElementById('dpStartTime').value = '';
@@ -398,9 +418,12 @@
         dpFormState.existingFiles = existingMedia;
         dpFormState.existingPlatformFile = product.platform_file || product.deliverable_url || null;
         
-        dpFormState.deliverableType = product.deliverable_type || 'upload';
+        const rawDeliverableType = product.deliverable_type || product.platform_type || 'upload';
+        dpFormState.deliverableType = rawDeliverableType === 'upload' ? 'upload' : 'external';
         dpFormState.deliverableFile = null;
-        dpFormState.deliverableUrl = product.deliverable_url || '';
+        dpFormState.uploadedDeliverablePath = null;
+        dpFormState.isUploadingDeliverable = false;
+        dpFormState.deliverableUrl = product.deliverable_url || product.platform_url || '';
         
         if (dpFormState.deliverableType === 'upload' && dpFormState.existingPlatformFile && dpFormState.existingPlatformFile !== '') {
             const preview = document.getElementById('dpDeliverableFilePreview');
@@ -412,10 +435,14 @@
             const badgeDot = document.getElementById('dpFileBadgeDot');
             const statusText = document.getElementById('dpFileStatusText');
             const progressFill = document.getElementById('dpFileProgressFill');
+            const progressPercent = document.getElementById('dpFileProgressPercent');
 
             const fileName = dpFormState.existingPlatformFile.split('/').pop();
-            if (nameEl) nameEl.textContent = fileName;
-            if (sizeEl) sizeEl.textContent = 'File Tersimpan di Server';
+            if (nameEl) {
+                nameEl.textContent = fileName;
+                nameEl.title = fileName;
+            }
+            if (sizeEl) sizeEl.textContent = 'File tersimpan di server';
             if (iconEl) iconEl.className = 'fas ' + getDpFileIconClass(fileName);
 
             if (iconWrapper) iconWrapper.classList.add('success');
@@ -425,7 +452,8 @@
                 progressFill.style.width = '100%';
                 progressFill.classList.add('success');
             }
-            if (statusText) statusText.textContent = 'Terupload (100%)';
+            if (progressPercent) progressPercent.textContent = '100%';
+            if (statusText) statusText.textContent = 'Tersimpan';
 
             if (preview) preview.style.display = 'block';
         } else {
@@ -436,8 +464,17 @@
         dpFormState.priceFixed = product.price || '';
         dpFormState.priceMin = product.price_min || '';
         dpFormState.priceMax = product.price_max || '';
+        const hasQtyLimit = Boolean(product.has_quantity_limit);
+        const parsedCurrentStock = (product.quantity !== null && product.quantity !== undefined)
+            ? Math.max(0, parseInt(String(product.quantity).replace(/\D/g, ''), 10) || 0)
+            : 0;
         dpFormState.qtyMin = product.quantity_min || 1;
-        dpFormState.qtyMax = product.has_quantity_limit ? product.quantity : '';
+        dpFormState.qtyLimitType = hasQtyLimit ? 'limited' : 'unlimited';
+        dpFormState.hadStockLimit = hasQtyLimit;
+        dpFormState.currentStock = parsedCurrentStock;
+        dpFormState.qtyMax = hasQtyLimit ? String(parsedCurrentStock) : '';
+        dpFormState.stockAdjustType = 'add';
+        dpFormState.stockAdjustAmount = '';
         dpFormState.isScheduled = product.is_scheduled ? true : false;
         dpFormState.startTime = product.start_time ? product.start_time.substring(0, 16) : ''; // format YYYY-MM-DDThh:mm
         dpFormState.endTime = product.end_time ? product.end_time.substring(0, 16) : '';
@@ -459,8 +496,13 @@
         document.getElementById('dpMaxPrice').value = formatNumberWithDot(dpFormState.priceMax);
         document.getElementById('dpMinQty').value = dpFormState.qtyMin;
         document.getElementById('dpMaxQty').value = dpFormState.qtyMax;
+        const adjustInput = document.getElementById('dpStockAdjustAmount');
+        if (adjustInput) adjustInput.value = '';
+        setDpStockAdjustmentType('add');
         changeDpPriceType(dpFormState.priceType);
-        changeDpQtyLimitType(product.has_quantity_limit ? 'limited' : 'unlimited');
+        const qtyLimitRadio = document.querySelector(`input[name="dpQtyLimitType"][value="${dpFormState.qtyLimitType}"]`);
+        if (qtyLimitRadio) qtyLimitRadio.checked = true;
+        changeDpQtyLimitType(dpFormState.qtyLimitType);
 
         document.getElementById('dpEnableSchedule').checked = dpFormState.isScheduled;
         document.getElementById('dpStartTime').value = dpFormState.startTime;
@@ -689,22 +731,24 @@
 
     // Step 1: Deliverable Handlers
     function changeDpDeliverableType(type) {
-        dpFormState.deliverableType = type;
+        const normalizedType = type === 'upload' ? 'upload' : 'external';
+        dpFormState.deliverableType = normalizedType;
         const uploadSection = document.getElementById('dpDeliverableUploadSection');
         const urlSection = document.getElementById('dpDeliverableUrlSection');
         const urlInput = document.getElementById('dpDeliverableUrl');
+        const uploadWrapper = document.getElementById('dp-deliv-upload-wrapper');
+        const externalWrapper = document.getElementById('dp-deliv-external-wrapper');
 
-        if (type === 'upload') {
-            uploadSection.style.display = 'block';
-            urlSection.style.display = 'none';
+        if (uploadWrapper) uploadWrapper.classList.toggle('active', normalizedType === 'upload');
+        if (externalWrapper) externalWrapper.classList.toggle('active', normalizedType !== 'upload');
+
+        if (normalizedType === 'upload') {
+            if (uploadSection) uploadSection.style.display = 'block';
+            if (urlSection) urlSection.style.display = 'none';
         } else {
-            uploadSection.style.display = 'none';
-            urlSection.style.display = 'block';
-            if (type === 'gdrive') {
-                urlInput.placeholder = 'https://drive.google.com/...';
-            } else {
-                urlInput.placeholder = 'https://...';
-            }
+            if (uploadSection) uploadSection.style.display = 'none';
+            if (urlSection) urlSection.style.display = 'block';
+            if (urlInput) urlInput.placeholder = 'https://...';
         }
     }
 
@@ -749,66 +793,147 @@
         }
     }
 
-    let dpFileSimTimer = null;
-    function handleDpDeliverableFile(input) {
-        if (input.files && input.files[0]) {
-            const file = input.files[0];
-            dpFormState.deliverableFile = file;
+    let dpDeliverableUploadXhr = null;
 
-            const preview = document.getElementById('dpDeliverableFilePreview');
-            const nameSpan = document.getElementById('dpDeliverableFileName');
-            const sizeSpan = document.getElementById('dpDeliverableFileSize');
-            const iconWrapper = document.getElementById('dpFileIconWrapper');
-            const iconEl = document.getElementById('dpFileIcon');
-            const statusBadge = document.getElementById('dpFileStatusBadge');
-            const badgeDot = document.getElementById('dpFileBadgeDot');
-            const statusText = document.getElementById('dpFileStatusText');
-            const progressFill = document.getElementById('dpFileProgressFill');
+    function setDpDeliverableCardState(state, statusLabel, percent) {
+        const iconWrapper = document.getElementById('dpFileIconWrapper');
+        const statusBadge = document.getElementById('dpFileStatusBadge');
+        const badgeDot = document.getElementById('dpFileBadgeDot');
+        const statusText = document.getElementById('dpFileStatusText');
+        const progressFill = document.getElementById('dpFileProgressFill');
+        const progressPercent = document.getElementById('dpFileProgressPercent');
 
-            if (nameSpan) nameSpan.textContent = file.name;
-            if (sizeSpan) sizeSpan.textContent = formatDpBytes(file.size);
-            if (iconEl) iconEl.className = 'fas ' + getDpFileIconClass(file.name);
-
-            if (preview) preview.style.display = 'block';
-
-            // Animasi visual progress bar saat user memilih berkas
-            if (iconWrapper) iconWrapper.classList.remove('success');
-            if (statusBadge) statusBadge.classList.remove('success');
-            if (badgeDot) badgeDot.classList.remove('success');
-            if (progressFill) {
-                progressFill.classList.remove('success');
-                progressFill.style.width = '0%';
+        [iconWrapper, statusBadge, badgeDot, progressFill].forEach(el => {
+            if (!el) return;
+            el.classList.remove('success', 'error');
+            if (state === 'success' || state === 'error') {
+                el.classList.add(state);
             }
-            if (statusText) statusText.textContent = 'Memuat (0%)...';
+        });
 
-            if (dpFileSimTimer) clearInterval(dpFileSimTimer);
-            let progress = 0;
-            dpFileSimTimer = setInterval(() => {
-                progress += Math.floor(Math.random() * 25) + 15;
-                if (progress >= 100) {
-                    progress = 100;
-                    clearInterval(dpFileSimTimer);
-                    if (progressFill) {
-                        progressFill.style.width = '100%';
-                        progressFill.classList.add('success');
-                    }
-                    if (iconWrapper) iconWrapper.classList.add('success');
-                    if (statusBadge) statusBadge.classList.add('success');
-                    if (badgeDot) badgeDot.classList.add('success');
-                    if (statusText) statusText.textContent = 'Terupload (100%)';
-                } else {
-                    if (progressFill) progressFill.style.width = progress + '%';
-                    if (statusText) statusText.textContent = 'Memuat (' + progress + '%)...';
-                }
-            }, 40);
+        if (progressFill && typeof percent === 'number') {
+            progressFill.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+        }
+        if (progressPercent && typeof percent === 'number') {
+            progressPercent.textContent = `${Math.min(100, Math.max(0, percent))}%`;
+        }
+        if (statusText && statusLabel) {
+            statusText.textContent = statusLabel;
         }
     }
 
-    function removeDpDeliverableFile() {
+    function handleDpDeliverableFile(input) {
+        if (!input.files || !input.files[0]) return;
+
+        const file = input.files[0];
+
+        if (dpDeliverableUploadXhr) {
+            dpDeliverableUploadXhr.abort();
+            dpDeliverableUploadXhr = null;
+        }
+
         dpFormState.deliverableFile = null;
+        dpFormState.uploadedDeliverablePath = null;
+        dpFormState.isUploadingDeliverable = true;
+
+        const preview = document.getElementById('dpDeliverableFilePreview');
+        const nameSpan = document.getElementById('dpDeliverableFileName');
+        const sizeSpan = document.getElementById('dpDeliverableFileSize');
+        const iconEl = document.getElementById('dpFileIcon');
+
+        if (nameSpan) {
+            nameSpan.textContent = file.name;
+            nameSpan.title = file.name;
+        }
+        if (sizeSpan) sizeSpan.textContent = formatDpBytes(file.size);
+        if (iconEl) iconEl.className = 'fas ' + getDpFileIconClass(file.name);
+        if (preview) preview.style.display = 'block';
+
+        setDpDeliverableCardState('uploading', 'Mengunggah...', 0);
+
+        const urlsEl = document.getElementById('micrositeEditorUrls');
+        const uploadUrl = (urlsEl && urlsEl.dataset.routeDpUpload)
+            ? urlsEl.dataset.routeDpUpload
+            : '/admin/elements/digital-product/upload-deliverable';
+
+        const uploadFormData = new FormData();
+        uploadFormData.append('deliverable_file', file);
+
+        const xhr = new XMLHttpRequest();
+        dpDeliverableUploadXhr = xhr;
+        xhr.open('POST', uploadUrl, true);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('Accept', 'application/json');
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        if (csrfMeta) {
+            xhr.setRequestHeader('X-CSRF-TOKEN', csrfMeta.getAttribute('content'));
+        }
+
+        xhr.upload.addEventListener('progress', function(event) {
+            if (!event.lengthComputable || dpDeliverableUploadXhr !== xhr) return;
+            const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+            setDpDeliverableCardState('uploading', percent >= 100 ? 'Menyimpan file...' : 'Mengunggah...', percent);
+        });
+
+        xhr.addEventListener('load', function() {
+            if (dpDeliverableUploadXhr !== xhr) return;
+            dpDeliverableUploadXhr = null;
+            dpFormState.isUploadingDeliverable = false;
+
+            if (xhr.status >= 200 && xhr.status < 300) {
+                let data = {};
+                try {
+                    data = JSON.parse(xhr.responseText);
+                } catch (e) {}
+
+                if (data.success && data.path) {
+                    dpFormState.uploadedDeliverablePath = data.path;
+                    setDpDeliverableCardState('success', 'Terupload', 100);
+                    return;
+                }
+            }
+
+            let errorMsg = 'Gagal mengunggah file.';
+            try {
+                const errData = JSON.parse(xhr.responseText);
+                if (xhr.status === 422 && errData.errors) {
+                    errorMsg = Object.values(errData.errors).flat().join('\n');
+                } else if (errData.message) {
+                    errorMsg = errData.message;
+                }
+            } catch (e) {}
+
+            dpFormState.uploadedDeliverablePath = null;
+            setDpDeliverableCardState('error', 'Gagal upload', 0);
+            if (sizeSpan) sizeSpan.textContent = errorMsg;
+            input.value = '';
+        });
+
+        xhr.addEventListener('error', function() {
+            if (dpDeliverableUploadXhr !== xhr) return;
+            dpDeliverableUploadXhr = null;
+            dpFormState.isUploadingDeliverable = false;
+            dpFormState.uploadedDeliverablePath = null;
+            setDpDeliverableCardState('error', 'Gagal upload', 0);
+            if (sizeSpan) sizeSpan.textContent = 'Gagal menghubungi server. Silakan coba lagi.';
+            input.value = '';
+        });
+
+        xhr.send(uploadFormData);
+    }
+
+    function removeDpDeliverableFile() {
+        if (dpDeliverableUploadXhr) {
+            dpDeliverableUploadXhr.abort();
+            dpDeliverableUploadXhr = null;
+        }
+        dpFormState.isUploadingDeliverable = false;
+        dpFormState.deliverableFile = null;
+        dpFormState.uploadedDeliverablePath = null;
         dpFormState.existingPlatformFile = null;
         const fileInput = document.getElementById('dpDeliverableFile');
         if (fileInput) fileInput.value = '';
+        setDpDeliverableCardState('', 'Memuat...', 0);
         const preview = document.getElementById('dpDeliverableFilePreview');
         if (preview) preview.style.display = 'none';
     }
@@ -859,9 +984,271 @@
         else if (field === 'max') dpFormState.priceMax = value;
     }
 
+    function allowOnlyDigitsKey(event) {
+        if (event.ctrlKey || event.metaKey || event.altKey) {
+            return true;
+        }
+        const allowedKeys = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End'];
+        if (allowedKeys.includes(event.key)) {
+            return true;
+        }
+        if (/^[0-9]$/.test(event.key)) {
+            return true;
+        }
+        event.preventDefault();
+        return false;
+    }
+
+    function sanitizeDpStockInput(input) {
+        const cleaned = input.value.replace(/\D/g, '');
+        if (input.value !== cleaned) {
+            input.value = cleaned;
+        }
+        dpFormState.qtyMax = cleaned;
+        updateDpInitialStepperButtons();
+    }
+
+    function stepDpInitialStock(delta) {
+        const input = document.getElementById('dpMaxQty');
+        if (!input) return;
+        const current = parseInt(String(dpFormState.qtyMax ?? '').replace(/\D/g, ''), 10) || 0;
+        const next = Math.min(10000000, Math.max(0, current + delta));
+        input.value = String(next);
+        dpFormState.qtyMax = String(next);
+        updateDpInitialStepperButtons();
+    }
+
+    function updateDpInitialStepperButtons() {
+        const decBtn = document.getElementById('dpInitialStockDecBtn');
+        const incBtn = document.getElementById('dpInitialStockIncBtn');
+        const current = parseInt(String(dpFormState.qtyMax ?? '').replace(/\D/g, ''), 10) || 0;
+        if (decBtn) decBtn.disabled = current <= 0;
+        if (incBtn) incBtn.disabled = current >= 10000000;
+    }
+
+    function handleDigitsOnlyPaste(event, input) {
+        event.preventDefault();
+        const pastedText = (event.clipboardData || window.clipboardData).getData('text') || '';
+        const digitsOnly = pastedText.replace(/\D/g, '');
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        const nextValue = input.value.slice(0, start) + digitsOnly + input.value.slice(end);
+        input.value = nextValue;
+        const cursorPos = start + digitsOnly.length;
+        if (typeof input.setSelectionRange === 'function') {
+            input.setSelectionRange(cursorPos, cursorPos);
+        }
+        if (input.id === 'dpStockAdjustAmount') {
+            sanitizeDpStockAdjustInput(input);
+        } else {
+            sanitizeDpStockInput(input);
+        }
+    }
+
+    function isUsingEditStockAdjustment() {
+        return Boolean(dpFormState.element_id) && dpFormState.hadStockLimit && dpFormState.qtyLimitType === 'limited';
+    }
+
+    function sanitizeDpStockAdjustInput(input) {
+        const cleaned = input.value.replace(/\D/g, '');
+        if (input.value !== cleaned) {
+            input.value = cleaned;
+        }
+        dpFormState.stockAdjustAmount = cleaned;
+        updateDpStockAdjustmentUI();
+    }
+
+    function setDpStockAdjustmentType(type) {
+        dpFormState.stockAdjustType = type === 'subtract' ? 'subtract' : 'add';
+        const addBtn = document.getElementById('dpStockAdjustAddBtn');
+        const subBtn = document.getElementById('dpStockAdjustSubBtn');
+        const labelEl = document.getElementById('dpStockAdjustLabel');
+        const isAdd = dpFormState.stockAdjustType === 'add';
+
+        if (addBtn) {
+            addBtn.classList.toggle('is-active-add', isAdd);
+            addBtn.setAttribute('aria-pressed', isAdd ? 'true' : 'false');
+        }
+        if (subBtn) {
+            subBtn.classList.toggle('is-active-sub', !isAdd);
+            subBtn.setAttribute('aria-pressed', !isAdd ? 'true' : 'false');
+        }
+        if (labelEl) {
+            labelEl.textContent = isAdd ? 'Jumlah Penambahan' : 'Jumlah Pengurangan';
+        }
+        renderDpStockQuickPills();
+        updateDpStockAdjustmentUI();
+    }
+
+    function renderDpStockQuickPills() {
+        const container = document.getElementById('dpStockQuickPills');
+        if (!container) return;
+
+        const isAdd = dpFormState.stockAdjustType === 'add';
+        const current = Math.max(0, parseInt(dpFormState.currentStock, 10) || 0);
+        const presets = isAdd ? [1, 5, 10, 25] : [1, 5, 10];
+        const prefix = isAdd ? '+' : '-';
+
+        container.innerHTML = '';
+        presets.forEach(num => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'dp-stock-quick-btn';
+            btn.textContent = `${prefix}${num}`;
+            btn.addEventListener('click', () => addDpStockQuickAmount(num));
+            container.appendChild(btn);
+        });
+
+        if (!isAdd && current > 0) {
+            const drainBtn = document.createElement('button');
+            drainBtn.type = 'button';
+            drainBtn.className = 'dp-stock-quick-btn';
+            drainBtn.textContent = `Habiskan (${current})`;
+            drainBtn.addEventListener('click', () => setDpStockAdjustValue(current));
+            container.appendChild(drainBtn);
+        }
+
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'dp-stock-quick-btn is-reset';
+        resetBtn.textContent = 'Reset';
+        resetBtn.addEventListener('click', () => setDpStockAdjustValue(0));
+        container.appendChild(resetBtn);
+    }
+
+    function setDpStockAdjustValue(nextValue) {
+        const input = document.getElementById('dpStockAdjustAmount');
+        const current = Math.max(0, parseInt(dpFormState.currentStock, 10) || 0);
+        const maxAllowed = dpFormState.stockAdjustType === 'subtract' ? current : 1000000;
+        const clamped = Math.min(maxAllowed, Math.max(0, nextValue));
+        const strVal = clamped === 0 ? '' : String(clamped);
+
+        dpFormState.stockAdjustAmount = strVal;
+        if (input) input.value = strVal;
+        updateDpStockAdjustmentUI();
+    }
+
+    function addDpStockQuickAmount(delta) {
+        const currentVal = parseInt(String(dpFormState.stockAdjustAmount ?? '').replace(/\D/g, ''), 10) || 0;
+        setDpStockAdjustValue(currentVal + delta);
+    }
+
+    function stepDpStockAdjustment(delta) {
+        const currentVal = parseInt(String(dpFormState.stockAdjustAmount ?? '').replace(/\D/g, ''), 10) || 0;
+        setDpStockAdjustValue(currentVal + delta);
+    }
+
+    function setDpStockFeedback(state, iconClass, text) {
+        const previewEl = document.getElementById('dpStockAdjustPreview');
+        if (!previewEl) return;
+        if (!text) {
+            previewEl.style.display = 'none';
+            previewEl.className = 'dp-stock-feedback';
+            previewEl.innerHTML = '';
+            return;
+        }
+        previewEl.style.display = 'flex';
+        previewEl.className = state ? `dp-stock-feedback is-${state}` : 'dp-stock-feedback';
+        previewEl.innerHTML = `<i class="fas ${iconClass}" aria-hidden="true"></i><span></span>`;
+        previewEl.querySelector('span').textContent = text;
+    }
+
+    function updateDpStockAdjustmentUI() {
+        const initialSection = document.getElementById('dpInitialStockSection');
+        const editSection = document.getElementById('dpEditStockSection');
+        const currentDisplay = document.getElementById('dpCurrentStockDisplay');
+        const resultCard = document.getElementById('dpResultStockCard');
+        const resultDisplay = document.getElementById('dpResultStockDisplay');
+        const resultIcon = document.getElementById('dpResultStockIcon');
+        const decBtn = document.getElementById('dpStockAdjustDecBtn');
+        const incBtn = document.getElementById('dpStockAdjustIncBtn');
+
+        const useAdjust = isUsingEditStockAdjustment();
+        if (initialSection) initialSection.style.display = useAdjust ? 'none' : 'block';
+        if (editSection) editSection.style.display = useAdjust ? 'block' : 'none';
+
+        updateDpInitialStepperButtons();
+        if (!useAdjust) return;
+
+        const current = Math.max(0, parseInt(dpFormState.currentStock, 10) || 0);
+        if (currentDisplay) {
+            currentDisplay.textContent = current === 0 ? '0 pcs (Habis)' : `${current} pcs`;
+            currentDisplay.classList.toggle('is-empty', current === 0);
+        }
+
+        const rawAmount = String(dpFormState.stockAdjustAmount ?? '').trim();
+        const amount = rawAmount === '' ? 0 : parseInt(rawAmount, 10);
+        const isAdd = dpFormState.stockAdjustType === 'add';
+        const maxAllowed = isAdd ? 1000000 : current;
+
+        if (decBtn) decBtn.disabled = isNaN(amount) || amount <= 0;
+        if (incBtn) incBtn.disabled = isNaN(amount) || amount >= maxAllowed;
+
+        if (resultCard) resultCard.className = 'dp-stock-stat-card is-result';
+        if (resultIcon) resultIcon.className = 'fas fa-layer-group';
+
+        if (rawAmount === '' || amount === 0) {
+            if (resultDisplay) {
+                resultDisplay.textContent = current === 0 ? '0 pcs (Habis)' : `${current} pcs`;
+                resultDisplay.classList.toggle('is-empty', current === 0);
+            }
+            setDpStockFeedback('', '', '');
+            return;
+        }
+
+        if (isNaN(amount) || amount > 1000000) {
+            if (resultCard) resultCard.classList.add('is-error');
+            if (resultIcon) resultIcon.className = 'fas fa-triangle-exclamation';
+            if (resultDisplay) {
+                resultDisplay.textContent = 'Tidak valid';
+                resultDisplay.classList.add('is-empty');
+            }
+            setDpStockFeedback('error', 'fa-triangle-exclamation', 'Jumlah perubahan stok tidak valid (maksimal 1.000.000).');
+            return;
+        }
+
+        if (!isAdd) {
+            if (amount > current) {
+                if (resultCard) resultCard.classList.add('is-error');
+                if (resultIcon) resultIcon.className = 'fas fa-ban';
+                if (resultDisplay) {
+                    resultDisplay.textContent = 'Melebihi stok';
+                    resultDisplay.classList.add('is-empty');
+                }
+                setDpStockFeedback('error', 'fa-ban', `Stok tidak mencukupi (maksimal pengurangan: ${current}). Stok tidak boleh minus.`);
+            } else {
+                const next = current - amount;
+                if (resultCard) resultCard.classList.add(next === 0 ? 'is-zero' : 'is-sub');
+                if (resultIcon) resultIcon.className = next === 0 ? 'fas fa-circle-exclamation' : 'fas fa-arrow-trend-down';
+                if (resultDisplay) {
+                    resultDisplay.textContent = next === 0 ? '0 pcs (Habis)' : `${next} pcs`;
+                    resultDisplay.classList.toggle('is-empty', next === 0);
+                }
+                setDpStockFeedback(
+                    next === 0 ? 'zero' : 'sub',
+                    next === 0 ? 'fa-circle-exclamation' : 'fa-circle-check',
+                    next === 0
+                        ? `Perkiraan stok akhir: ${current} − ${amount} = 0 pcs (tombol beli akan menjadi "Stok Habis").`
+                        : `Perkiraan stok akhir: ${current} − ${amount} = ${next} pcs.`
+                );
+            }
+        } else {
+            const next = current + amount;
+            if (resultCard) resultCard.classList.add('is-add');
+            if (resultIcon) resultIcon.className = 'fas fa-arrow-trend-up';
+            if (resultDisplay) {
+                resultDisplay.textContent = `${next} pcs`;
+                resultDisplay.classList.remove('is-empty');
+            }
+            setDpStockFeedback('add', 'fa-circle-check', `Perkiraan stok akhir: ${current} + ${amount} = ${next} pcs.`);
+        }
+    }
+
     function updateDpQtyField(field, value) {
         if (field === 'min') dpFormState.qtyMin = value;
-        else if (field === 'max') dpFormState.qtyMax = value;
+        else if (field === 'max') {
+            dpFormState.qtyMax = String(value ?? '').replace(/\D/g, '');
+        }
     }
 
     function changeDpQtyLimitType(type) {
@@ -874,13 +1261,17 @@
             qtyUnlimitedWrapper.classList.add('active');
             qtyLimitedWrapper.classList.remove('active');
             maxQtySection.style.display = 'none';
-            dpFormState.qtyMax = ''; // Clear value
+            dpFormState.qtyMax = '';
+            dpFormState.stockAdjustAmount = '';
             document.getElementById('dpMaxQty').value = '';
+            const adjustInput = document.getElementById('dpStockAdjustAmount');
+            if (adjustInput) adjustInput.value = '';
         } else {
             qtyUnlimitedWrapper.classList.remove('active');
             qtyLimitedWrapper.classList.add('active');
             maxQtySection.style.display = 'block';
         }
+        updateDpStockAdjustmentUI();
     }
 
     // Step 3: Schedule Handlers
@@ -908,7 +1299,11 @@
                 return;
             }
             if (dpFormState.deliverableType === 'upload') {
-                if (!dpFormState.deliverableFile && !dpFormState.existingPlatformFile) {
+                if (dpFormState.isUploadingDeliverable) {
+                    alert('Mohon tunggu hingga proses unggah file selesai.');
+                    return;
+                }
+                if (!dpFormState.uploadedDeliverablePath && !dpFormState.deliverableFile && !dpFormState.existingPlatformFile) {
                     alert('Silakan unggah file isi produk yang akan dijual.');
                     return;
                 }
@@ -946,10 +1341,40 @@
                 return;
             }
             
-            if (dpFormState.qtyMax !== '' && parseInt(dpFormState.qtyMax) < parseInt(dpFormState.qtyMin)) {
-                alert('Maksimal pembelian tidak boleh lebih kecil dari minimal pembelian.');
-                document.getElementById('dpMaxQty').focus();
-                return;
+            if (dpFormState.qtyLimitType === 'limited') {
+                if (isUsingEditStockAdjustment()) {
+                    const rawAdjust = String(dpFormState.stockAdjustAmount ?? '').trim();
+                    if (rawAdjust !== '') {
+                        if (!/^\d+$/.test(rawAdjust)) {
+                            alert('Jumlah ubah stok hanya boleh berisi angka (0–9) tanpa simbol.');
+                            document.getElementById('dpStockAdjustAmount')?.focus();
+                            return;
+                        }
+                        const adjustVal = parseInt(rawAdjust, 10);
+                        if (adjustVal > 1000000) {
+                            alert('Jumlah perubahan stok maksimal 1.000.000.');
+                            document.getElementById('dpStockAdjustAmount')?.focus();
+                            return;
+                        }
+                        if (dpFormState.stockAdjustType === 'subtract' && adjustVal > (parseInt(dpFormState.currentStock, 10) || 0)) {
+                            alert(`Pengurangan stok tidak boleh melebihi stok saat ini (${dpFormState.currentStock}).`);
+                            document.getElementById('dpStockAdjustAmount')?.focus();
+                            return;
+                        }
+                    }
+                } else {
+                    const rawStock = String(dpFormState.qtyMax ?? '').trim();
+                    if (!/^\d+$/.test(rawStock)) {
+                        alert('Stok awal hanya boleh berisi angka (0 atau lebih) tanpa simbol.');
+                        document.getElementById('dpMaxQty').focus();
+                        return;
+                    }
+                    if (parseInt(rawStock, 10) > 10000000) {
+                        alert('Stok awal maksimal 10.000.000.');
+                        document.getElementById('dpMaxQty').focus();
+                        return;
+                    }
+                }
             }
         } else if (currentDpStep === 3) {
             // Step 3 Validation
@@ -1021,11 +1446,16 @@
             formData.append('price_max', dpFormState.priceMax || '');
         }
 
-        // Quantity
+        // Quantity / Stock
         formData.append('quantity_min', dpFormState.qtyMin || 1);
-        if (dpFormState.qtyMax) {
+        if (dpFormState.qtyLimitType === 'limited') {
             formData.append('has_quantity_limit', 1);
-            formData.append('quantity_max', dpFormState.qtyMax);
+            if (isUsingEditStockAdjustment()) {
+                formData.append('stock_adjustment_type', dpFormState.stockAdjustType);
+                formData.append('stock_adjustment_amount', dpFormState.stockAdjustAmount === '' ? 0 : dpFormState.stockAdjustAmount);
+            } else {
+                formData.append('quantity_max', dpFormState.qtyMax === '' ? 0 : dpFormState.qtyMax);
+            }
         } else {
             formData.append('has_quantity_limit', 0);
         }
@@ -1040,7 +1470,9 @@
         // Deliverable
         formData.append('deliverable_type', dpFormState.deliverableType || 'upload');
         if (dpFormState.deliverableType === 'upload') {
-            if (dpFormState.deliverableFile) {
+            if (dpFormState.uploadedDeliverablePath) {
+                formData.append('uploaded_deliverable_path', dpFormState.uploadedDeliverablePath);
+            } else if (dpFormState.deliverableFile) {
                 formData.append('deliverable_file', dpFormState.deliverableFile);
             } else if (!dpFormState.existingPlatformFile) {
                 formData.append('remove_deliverable_file', 1);
@@ -1065,58 +1497,27 @@
             storeUrl = urlsEl.dataset.routeDpStore;
         }
         
-        // Tampilkan modal progress upload
-        const modal = document.getElementById('dpSubmitUploadModal');
-        const modalFill = document.getElementById('dpSubmitModalProgressFill');
-        const modalPercent = document.getElementById('dpSubmitModalPercentText');
-        const modalBytes = document.getElementById('dpSubmitModalBytesText');
-        const modalDesc = document.getElementById('dpSubmitModalDesc');
-
-        if (modal) modal.style.display = 'flex';
-        if (modalFill) modalFill.style.width = '0%';
-        if (modalPercent) modalPercent.textContent = '0%';
-        if (modalBytes) modalBytes.textContent = '0 B / 0 B';
-
         const xhr = new XMLHttpRequest();
         xhr.open('POST', storeUrl, true);
         xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.setRequestHeader('Accept', 'application/json');
         const csrfMeta = document.querySelector('meta[name="csrf-token"]');
         if (csrfMeta) {
             xhr.setRequestHeader('X-CSRF-TOKEN', csrfMeta.getAttribute('content'));
         }
 
-        xhr.upload.addEventListener('progress', function(event) {
-            if (event.lengthComputable) {
-                const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
-                if (modalFill) modalFill.style.width = percent + '%';
-                if (modalPercent) modalPercent.textContent = percent + '%';
-                if (modalBytes) {
-                    modalBytes.textContent = formatDpBytes(event.loaded) + ' / ' + formatDpBytes(event.total);
-                }
-                if (percent === 100 && modalDesc) {
-                    modalDesc.textContent = 'Sedang memproses dan menyimpan produk di server...';
-                }
-            }
-        });
-
         xhr.addEventListener('load', function() {
             if (xhr.status >= 200 && xhr.status < 300) {
-                let data = {};
-                try {
-                    data = JSON.parse(xhr.responseText);
-                } catch(e) {}
-
-                if (modalFill) modalFill.style.width = '100%';
-                if (modalPercent) modalPercent.textContent = '100%';
-
-                setTimeout(() => {
-                    if (modal) modal.style.display = 'none';
+                if (typeof window.showSuccessToast === 'function') {
+                    window.showSuccessToast('Produk digital berhasil disimpan!');
+                } else {
                     alert('Produk digital berhasil disimpan!');
-                    cancelDigitalProductWizard();
+                }
+                cancelDigitalProductWizard();
+                setTimeout(() => {
                     window.location.reload();
-                }, 300);
+                }, 400);
             } else {
-                if (modal) modal.style.display = 'none';
                 if (btnSave) {
                     btnSave.disabled = false;
                     btnSave.innerHTML = 'Selesai';
@@ -1135,7 +1536,6 @@
         });
 
         xhr.addEventListener('error', function() {
-            if (modal) modal.style.display = 'none';
             if (btnSave) {
                 btnSave.disabled = false;
                 btnSave.innerHTML = 'Selesai';
@@ -1229,6 +1629,13 @@
     window.changeDpPriceType = changeDpPriceType;
     window.formatRupiahInput = formatRupiahInput;
     window.updateDpQtyField = updateDpQtyField;
+    window.allowOnlyDigitsKey = allowOnlyDigitsKey;
+    window.sanitizeDpStockInput = sanitizeDpStockInput;
+    window.stepDpInitialStock = stepDpInitialStock;
+    window.sanitizeDpStockAdjustInput = sanitizeDpStockAdjustInput;
+    window.stepDpStockAdjustment = stepDpStockAdjustment;
+    window.setDpStockAdjustmentType = setDpStockAdjustmentType;
+    window.handleDigitsOnlyPaste = handleDigitsOnlyPaste;
     window.changeDpQtyLimitType = changeDpQtyLimitType;
     window.toggleDpSchedule = toggleDpSchedule;
     window.updateDpScheduleField = updateDpScheduleField;

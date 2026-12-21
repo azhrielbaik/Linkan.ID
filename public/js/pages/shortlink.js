@@ -138,7 +138,11 @@ if (!window.shortlinkEventDelegationSet) {
 
             const form = document.getElementById('panel-form');
             if(form) {
-                form.action = window.ShortlinkConfig.routes.updateBase + '/' + card.dataset.id;
+                const template = form.dataset.updateUrlTemplate;
+                const encodedId = encodeURIComponent(card.dataset.id);
+                form.action = template
+                    ? template.replace('__ID__', encodedId)
+                    : window.ShortlinkConfig.routes.updateBase + '/' + encodedId;
             }
 
             const panelInputSlug = document.getElementById('panel-input-slug');
@@ -147,8 +151,23 @@ if (!window.shortlinkEventDelegationSet) {
             const panelInputTitle = document.getElementById('panel-input-title');
             if(panelInputTitle) panelInputTitle.value = card.dataset.title;
 
+            const hasPassword = card.dataset.hasPassword === '1';
+
             const panelInputPassword = document.getElementById('panel-input-password');
-            if(panelInputPassword) panelInputPassword.value = card.dataset.password;
+            if(panelInputPassword) panelInputPassword.value = '';
+
+            const removePasswordCheckbox = document.getElementById('panel-remove-password');
+            if(removePasswordCheckbox) removePasswordCheckbox.checked = false;
+
+            const removePasswordWrap = document.getElementById('panel-remove-password-wrap');
+            if(removePasswordWrap) removePasswordWrap.style.display = hasPassword ? 'block' : 'none';
+
+            const passwordHint = document.getElementById('panel-password-hint');
+            if(passwordHint) {
+                passwordHint.innerText = hasPassword
+                    ? 'Kata sandi sedang aktif. Kosongkan jika tidak ingin mengubah, atau centang hapus di bawah.'
+                    : 'Masukkan kata sandi untuk mengunci tautan ini.';
+            }
 
             const panelInputExpires = document.getElementById('panel-input-expires');
             if(panelInputExpires) panelInputExpires.value = card.dataset.expires;
@@ -167,7 +186,7 @@ if (!window.shortlinkEventDelegationSet) {
             const statusPasswordIcon = document.getElementById('status-password-icon');
             const statusPassword = document.getElementById('status-password');
             if(statusPassword) {
-                if (card.dataset.password) {
+                if (hasPassword) {
                     statusPassword.innerText = window.ShortlinkConfig.translations.password_protected;
                     if (statusPasswordIcon) statusPasswordIcon.className = 'fas fa-lock';
                 } else {

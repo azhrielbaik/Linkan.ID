@@ -65,4 +65,103 @@ class PasswordResetEnumerationTest extends TestCase
         $response->assertStatus(200);
         $response->assertViewIs('auth.verify-otp');
     }
+
+    public function test_failed_otp_mail_marks_request_rejected_and_does_not_log_sent(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'smtp_fail@example.com',
+        ]);
+
+        \Illuminate\Support\Facades\Mail::shouldReceive('to')
+            ->once()
+            ->with($user->email)
+            ->andThrow(new \RuntimeException('SMTP BadCredentials'));
+
+        $response = $this->from(route('password.request'))
+            ->followingRedirects()
+            ->post(route('password.request-otp'), [
+                'email' => $user->email,
+            ]);
+
+        $response->assertOk();
+        $response->assertSee('otpFailedModal', false);
+        $response->assertSee('Kode OTP Gagal Dikirim');
+        $response->assertSee('Coba Lagi');
+
+        $this->assertDatabaseHas('password_reset_requests', [
+            'user_id' => $user->id,
+            'status' => 'rejected',
+            'admin_notes' => 'Gagal mengirim email OTP melalui SMTP',
+        ]);
+
+        $this->assertDatabaseMissing('activity_logs', [
+            'action' => 'password_reset_otp_sent',
+        ]);
+    }
+
+    public function test_otp_email_uses_five_minute_expiry_and_logs_after_send(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $user = User::factory()->create([
+            'email' => 'smtp_ok@example.com',
+        ]);
+
+        $response = $this->post(route('password.request-otp'), [
+            'email' => $user->email,
+        ]);
+
+        $response->assertRedirect();
+        $this->assertStringContainsString('verify-otp', (string) $response->headers->get('Location'));
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\ResetPasswordOtpMail::class, function ($mail) use ($user) {
+            return $mail->hasTo($user->email) && $mail->expiresInMinutes === 5;
+        });
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'password_reset_otp_sent',
+        ]);
+    }
+
+    public function test_transient_smtp_timeout_retries_once_and_succeeds(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'smtp_retry@example.com',
+        ]);
+
+        $attempt = 0;
+        $pendingMail = \Mockery::mock(\Illuminate\Mail\PendingMail::class);
+        $pendingMail->shouldReceive('send')
+            ->twice()
+            ->andReturnUsing(function () use (&$attempt) {
+                $attempt++;
+                if ($attempt === 1) {
+                    throw new \RuntimeException('Connection could not be established with host "smtp.gmail.com:587": Connection timed out');
+                }
+
+                return null;
+            });
+
+        \Illuminate\Support\Facades\Mail::shouldReceive('to')
+            ->twice()
+            ->with($user->email)
+            ->andReturn($pendingMail);
+
+        $response = $this->post(route('password.request-otp'), [
+            'email' => $user->email,
+        ]);
+
+        $response->assertRedirect();
+        $this->assertStringContainsString('verify-otp', (string) $response->headers->get('Location'));
+        $this->assertSame(2, $attempt);
+
+        $this->assertDatabaseHas('password_reset_requests', [
+            'user_id' => $user->id,
+            'status' => 'approved',
+        ]);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'password_reset_otp_sent',
+        ]);
+    }
 }

@@ -6,15 +6,45 @@ use App\Models\Appearance;
 use App\Models\DigitalProduct;
 use App\Models\DividerElement;
 use App\Models\ImageElement;
+use App\Models\Shortlink;
 use App\Models\SocialMediaElement;
 use App\Models\TextElement;
 use App\Models\VideoElement;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class MicrositeController extends Controller
 {
+    private const RESERVED_ALIASES = [
+        'login',
+        'register',
+        'logout',
+        'checkout',
+        'product',
+        'bantuan',
+        'review',
+        'pricing',
+        'faq',
+        'about',
+        'contact',
+        'forgot-password',
+        'verify-otp',
+        'create-new-password',
+        'password-reset-success',
+        'admin',
+        'platform-admin',
+        'auth',
+        'lang',
+        'track-click',
+        'midtrans',
+        'p',
+        'up',
+        'id',
+        'en',
+    ];
+
     public function index(Request $request)
     {
         $user = auth()->user();
@@ -165,16 +195,36 @@ class MicrositeController extends Controller
         ));
     }
 
+    public function checkAlias(Request $request): JsonResponse
+    {
+        $availability = $this->evaluateAliasAvailability((string) $request->query('alias', ''));
+
+        return response()->json($availability);
+    }
+
     public function store(Request $request)
     {
         $user = auth()->user();
+        $normalizedAlias = strtolower(trim((string) $request->input('alias', '')));
+        $request->merge(['alias' => $normalizedAlias]);
 
         $request->validate([
             'title' => 'required|string|max:255',
-            'alias' => 'required|string|max:12|alpha_dash|unique:appearances,alias',
+            'alias' => ['required', 'string', 'max:12', 'regex:/^[a-z0-9-]+$/'],
             'purpose' => 'required|string|in:portofolio,marketing,affiliate,lainnya',
             'bio' => 'nullable|string|max:1000',
+        ], [
+            'alias.required' => 'Alamat microsite wajib diisi.',
+            'alias.max' => 'Alamat microsite maksimal 12 karakter.',
+            'alias.regex' => 'Alamat microsite hanya boleh berisi huruf kecil, angka, dan tanda hubung (-).',
         ]);
+
+        $availability = $this->evaluateAliasAvailability($normalizedAlias);
+        if (! $availability['available']) {
+            return back()
+                ->withInput()
+                ->withErrors(['alias' => $availability['message']]);
+        }
 
         $themeColors = [
             'portofolio' => '#2563EB',
@@ -189,7 +239,7 @@ class MicrositeController extends Controller
         $appearance = new Appearance;
         $appearance->user_id = $user->id;
         $appearance->title = $request->title;
-        $appearance->alias = strtolower($request->alias);
+        $appearance->alias = $availability['alias'];
         $appearance->name = $user->name; // Default profile name
         $appearance->bio = $request->bio;
         $appearance->theme_color = $themeColor;
@@ -197,6 +247,70 @@ class MicrositeController extends Controller
 
         return redirect()->route('admin.microsites.index', ['mode' => 'edit', 'id' => $appearance->id])
             ->with('success', 'Microsite baru "'.$request->title.'" berhasil dibuat! Alamat Anda sekarang: linkan.id/'.$appearance->alias);
+    }
+
+    /**
+     * Evaluate whether a microsite alias is valid and unique across microsites and shortlinks.
+     *
+     * @return array{available: bool, alias: string, message: string}
+     */
+    private function evaluateAliasAvailability(string $rawAlias): array
+    {
+        $alias = strtolower(trim($rawAlias));
+
+        if ($alias === '') {
+            return [
+                'available' => false,
+                'alias' => $alias,
+                'message' => 'Alamat microsite wajib diisi.',
+            ];
+        }
+
+        if (strlen($alias) > 12) {
+            return [
+                'available' => false,
+                'alias' => $alias,
+                'message' => 'Alamat microsite maksimal 12 karakter.',
+            ];
+        }
+
+        if (! preg_match('/^[a-z0-9-]+$/', $alias)) {
+            return [
+                'available' => false,
+                'alias' => $alias,
+                'message' => 'Hanya boleh huruf kecil, angka, dan tanda hubung (-).',
+            ];
+        }
+
+        if (in_array($alias, self::RESERVED_ALIASES, true)) {
+            return [
+                'available' => false,
+                'alias' => $alias,
+                'message' => 'Alamat "linkan.id/'.$alias.'" tidak dapat digunakan karena merupakan alamat sistem.',
+            ];
+        }
+
+        if (Appearance::whereRaw('LOWER(alias) = ?', [$alias])->exists()) {
+            return [
+                'available' => false,
+                'alias' => $alias,
+                'message' => 'Alamat microsite "linkan.id/'.$alias.'" sudah digunakan. Silakan pilih alamat lain.',
+            ];
+        }
+
+        if (Shortlink::whereRaw('LOWER(slug) = ?', [$alias])->exists()) {
+            return [
+                'available' => false,
+                'alias' => $alias,
+                'message' => 'Alamat "linkan.id/'.$alias.'" sudah digunakan oleh shortlink. Silakan pilih alamat lain.',
+            ];
+        }
+
+        return [
+            'available' => true,
+            'alias' => $alias,
+            'message' => 'Alamat microsite "linkan.id/'.$alias.'" tersedia.',
+        ];
     }
 
     public function destroy($id)

@@ -12,13 +12,7 @@
                 <!-- Main Container -->
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 540px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06); border: 1px solid #e2e8f0;">
                     
-                    <!-- Header with Logo / Brand -->
-                    <tr>
-                        <td align="center" style="background: linear-gradient(135deg, #DE6C20 0%, #c45712 100%); padding: 32px 20px;">
-                            <h1 style="margin: 0; color: #ffffff; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">Linkan<span style="color: #ffd8b3;">.ID</span></h1>
-                            <p style="margin: 6px 0 0 0; color: rgba(255, 255, 255, 0.9); font-size: 13px; font-weight: 500;">Pusat Bantuan & Layanan Dukungan Seller</p>
-                        </td>
-                    </tr>
+                    @include('emails.partials.brand-header', ['subtitle' => 'Pusat Bantuan & Layanan Dukungan Seller'])
 
                     <!-- Body Content -->
                     <tr>

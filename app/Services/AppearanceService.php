@@ -177,7 +177,8 @@ class AppearanceService
                         ],
                         'quantity' => [
                             'min' => $digitalProduct->quantity_min ?? 1,
-                            'max' => $digitalProduct->has_quantity_limit ? $digitalProduct->quantity : null,
+                            'has_limit' => $digitalProduct->hasStockLimit(),
+                            'max' => $digitalProduct->hasStockLimit() ? (int) ($digitalProduct->quantity ?? 0) : null,
                         ],
                         'schedule' => [
                             'enabled' => $digitalProduct->is_scheduled,

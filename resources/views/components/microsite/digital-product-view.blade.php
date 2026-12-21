@@ -19,6 +19,18 @@
     // with 'url' and 'type' (e.g. 'image/jpeg', 'video/mp4').
     // Generate Unique ID
     $uniqueId = uniqid('dp_');
+
+    $pricing = $product['pricing'] ?? ['type' => 'fixed', 'fixed' => 0, 'min' => 0, 'max' => 0];
+    $quantity = $product['quantity'] ?? ['min' => 1, 'max' => null, 'has_limit' => false];
+    $hasStockLimit = array_key_exists('has_limit', $quantity)
+        ? (bool) $quantity['has_limit']
+        : (array_key_exists('max', $quantity) && $quantity['max'] !== null && $quantity['max'] !== '');
+    $availableStock = $hasStockLimit ? max(0, (int) ($quantity['max'] ?? 0)) : null;
+    $isOutOfStock = $hasStockLimit && $availableStock <= 0;
+    $minQty = max(1, (int) ($quantity['min'] ?? 1));
+    $initialQty = $isOutOfStock ? 0 : ($hasStockLimit ? min($minQty, $availableStock) : $minQty);
+    $effectiveMinQty = $isOutOfStock ? 0 : ($hasStockLimit ? min($minQty, $availableStock) : $minQty);
+    $maxQtyJs = $hasStockLimit ? $availableStock : 'null';
 @endphp
 
 {{-- 1. COMPACT CARD VIEW (Shown on Microsite) --}}
@@ -29,7 +41,7 @@
             @if(isset($media[0]['type']) && str_starts_with($media[0]['type'], 'video'))
                 <video src="{{ $media[0]['url'] }}" style="width: 100%; height: 100%; object-fit: cover;" muted playsinline></video>
             @else
-                <img src="{{ $media[0]['url'] }}" alt="{{ $product['title'] ?? 'Product Image' }}" width="1200" height="675" style="width: 100%; height: 100%; object-fit: cover;" fetchpriority="high">
+                <img src="{{ $media[0]['url'] }}" alt="{{ $product['title'] ?? 'Product Image' }}" width="1200" height="675" style="width: 100%; height: 100%; object-fit: cover; {{ $isOutOfStock ? 'opacity: 0.6;' : '' }}" fetchpriority="high">
             @endif
         @else
             <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #cbd5e1;">
@@ -46,9 +58,9 @@
             </div>
         @endif
         
-        {{-- Floating Button (Like in the design) --}}
-        <div style="position: absolute; bottom: 10px; right: 10px; width: 36px; height: 36px; background: #10b981; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
-            <i class="fas fa-plus"></i>
+        {{-- Floating Button / Out-of-Stock Badge --}}
+        <div style="position: absolute; bottom: 10px; right: 10px; width: 36px; height: 36px; background: {{ $isOutOfStock ? '#94a3b8' : '#10b981' }}; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.2);">
+            <i class="fas {{ $isOutOfStock ? 'fa-ban' : 'fa-plus' }}"></i>
         </div>
     </div>
     
@@ -58,20 +70,21 @@
             {{ $product['title'] ?? 'Nama Produk' }}
         </div>
         
-        @php
-            $pricing = $product['pricing'] ?? ['type' => 'fixed', 'fixed' => 0, 'min' => 0, 'max' => 0];
-            $quantity = $product['quantity'] ?? ['min' => 1, 'max' => ''];
-        @endphp
-        
         @if($pricing['type'] === 'fixed')
             <div style="color: #475569; font-size: 14px; margin-bottom: 4px;">Rp {{ number_format((float)$pricing['fixed'], 0, ',', '.') }}</div>
         @else
             <div style="color: #64748b; font-size: 14px; font-style: italic; margin-bottom: 4px;">Rp{{ number_format((float)$pricing['min'], 0, ',', '.') }}+</div>
         @endif
         
-        <div style="color: #94a3b8; font-size: 12px;">
-            Stock: {{ $quantity['max'] ? $quantity['max'] : __('microsite.unlimited') }}
-        </div>
+        @if($isOutOfStock)
+            <div style="color: #dc2626; font-size: 12px; font-weight: 600;">
+                {{ __('microsite.out_of_stock') }}
+            </div>
+        @else
+            <div style="color: #64748b; font-size: 12px;">
+                {{ __('microsite.stock') }}: {{ $hasStockLimit ? $availableStock : __('microsite.unlimited') }}
+            </div>
+        @endif
     </div>
 </div>
 
@@ -149,18 +162,29 @@
                 </div>
 
                 <div>
-                    <label style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 5px;" for="qtyInput_{{ $uniqueId }}">{{ __('microsite.quantity') }}</label>
-                    <div style="display: inline-flex; align-items: center; background: white; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;">
-                        <button type="button" aria-label="Decrease quantity" class="dp-qty-btn" onclick="updateDpQty('{{ $uniqueId }}', -1, {{ $quantity['min'] }}, {{ $quantity['max'] ?: 'null' }})" style="padding: 8px 12px; background: #f8fafc; border: none; border-right: 1px solid #cbd5e1; cursor: pointer; color: #475569; font-weight: bold;">-</button>
-                        <input type="number" id="qtyInput_{{ $uniqueId }}" aria-label="Quantity" style="width: 50px; text-align: center; border: none; outline: none; padding: 8px 0; -moz-appearance: textfield;" value="{{ $quantity['min'] }}" readonly>
-                        <button type="button" aria-label="Increase quantity" class="dp-qty-btn" onclick="updateDpQty('{{ $uniqueId }}', 1, {{ $quantity['min'] }}, {{ $quantity['max'] ?: 'null' }})" style="padding: 8px 12px; background: #f8fafc; border: none; border-left: 1px solid #cbd5e1; cursor: pointer; color: #475569; font-weight: bold;">+</button>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
+                        <label style="display: block; font-size: 13px; font-weight: 600; color: #475569;" for="qtyInput_{{ $uniqueId }}">{{ __('microsite.quantity') }}</label>
+                        @if($isOutOfStock)
+                            <span style="font-size: 12px; font-weight: 600; color: #dc2626;">{{ __('microsite.out_of_stock') }}</span>
+                        @else
+                            <span style="font-size: 12px; color: #64748b;">
+                                {{ __('microsite.remaining_stock') }}: <strong>{{ $hasStockLimit ? $availableStock : __('microsite.unlimited') }}</strong>
+                            </span>
+                        @endif
+                    </div>
+                    <div style="display: inline-flex; align-items: center; background: {{ $isOutOfStock ? '#f1f5f9' : 'white' }}; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;">
+                        <button type="button" aria-label="Decrease quantity" class="dp-qty-btn" {{ $isOutOfStock ? 'disabled' : '' }} onclick="updateDpQty('{{ $uniqueId }}', -1, {{ $effectiveMinQty }}, {{ $maxQtyJs }})" style="padding: 8px 12px; background: #f8fafc; border: none; border-right: 1px solid #cbd5e1; cursor: {{ $isOutOfStock ? 'not-allowed' : 'pointer' }}; color: {{ $isOutOfStock ? '#94a3b8' : '#475569' }}; font-weight: bold;">-</button>
+                        <input type="number" id="qtyInput_{{ $uniqueId }}" aria-label="Quantity" style="width: 50px; text-align: center; border: none; outline: none; padding: 8px 0; -moz-appearance: textfield; background: transparent; color: {{ $isOutOfStock ? '#94a3b8' : '#1e293b' }};" value="{{ $initialQty }}" readonly>
+                        <button type="button" aria-label="Increase quantity" class="dp-qty-btn" {{ $isOutOfStock ? 'disabled' : '' }} onclick="updateDpQty('{{ $uniqueId }}', 1, {{ $effectiveMinQty }}, {{ $maxQtyJs }})" style="padding: 8px 12px; background: #f8fafc; border: none; border-left: 1px solid #cbd5e1; cursor: {{ $isOutOfStock ? 'not-allowed' : 'pointer' }}; color: {{ $isOutOfStock ? '#94a3b8' : '#475569' }}; font-weight: bold;">+</button>
                     </div>
                 </div>
             </div>
 
             @php
                 $ctaOnclick = '';
-                if ($isPreview) {
+                if ($isOutOfStock) {
+                    $ctaOnclick = '';
+                } elseif ($isPreview) {
                     $ctaOnclick = "event.preventDefault(); alert('Ini adalah mode preview, fungsi checkout dinonaktifkan.');";
                 } else {
                     $productId = $product['id'] ?? 0;
@@ -168,9 +192,15 @@
                 }
             @endphp
 
-            <button onclick="{!! $ctaOnclick !!}" style="width: 100%; padding: 14px; border-radius: 8px; background: #FF9040; color: white; border: none; font-weight: 700; font-size: 16px; cursor: pointer; box-shadow: 0 4px 12px rgba(255, 144, 64, 0.3);">
-                {{ __('microsite.access_product') }}
-            </button>
+            @if($isOutOfStock)
+                <button type="button" disabled aria-disabled="true" class="dp-btn-out-of-stock" style="width: 100%; padding: 14px; border-radius: 8px; background: #94a3b8; color: white; border: none; font-weight: 700; font-size: 16px; cursor: not-allowed; opacity: 0.9;">
+                    {{ __('microsite.out_of_stock') }}
+                </button>
+            @else
+                <button type="button" onclick="{!! $ctaOnclick !!}" style="width: 100%; padding: 14px; border-radius: 8px; background: #FF9040; color: white; border: none; font-weight: 700; font-size: 16px; cursor: pointer; box-shadow: 0 4px 12px rgba(255, 144, 64, 0.3);">
+                    {{ __('microsite.access_product') }}
+                </button>
+            @endif
         </div>
     </div>
 </div>
@@ -244,13 +274,13 @@ if (typeof window.processDpCheckout === 'undefined') {
             },
             body: JSON.stringify(bodyData)
         })
-        .then(response => response.json())
-        .then(data => {
-            if (data.status === 'success') {
+        .then(async response => {
+            const data = await response.json().catch(() => ({}));
+            if (response.ok && data.status === 'success') {
                 const checkoutUrl = '{{ route("checkout", ["id" => ":id"]) }}'.replace(':id', productId);
                 window.location.href = checkoutUrl;
             } else {
-                alert('Gagal memproses pesanan.');
+                alert(data.message || 'Gagal memproses pesanan.');
             }
         })
         .catch(err => {

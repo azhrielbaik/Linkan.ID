@@ -125,7 +125,7 @@
                                 <div id="dpFilesError" style="color: #ef4444; font-size: 13px; margin-top: -15px; margin-bottom: 15px; display: none;"></div>
                                 <div id="dpFilesPreview" style="display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px;"></div>
 
-                                <!-- Deliverable Selection -->
+                                <!-- Deliverable Selection (2 options: Upload File & Link Eksternal) -->
                                 <div style="font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.05em;">{{ __('microsite.product_access') }}</div>
                                 <div class="dp-platform-cards-grid">
                                     <label class="dp-platform-card-wrapper active" id="dp-deliv-upload-wrapper">
@@ -141,19 +141,6 @@
                                         </div>
                                     </label>
 
-                                    <label class="dp-platform-card-wrapper" id="dp-deliv-gdrive-wrapper">
-                                        <input type="radio" name="dpDeliverableType" value="gdrive" onchange="changeDpDeliverableType(this.value)">
-                                        <div class="dp-platform-card">
-                                            <div class="dp-platform-card-content">
-                                                <div class="dp-platform-card-header">
-                                                    <span class="dp-platform-card-title">{{ __('microsite.google_drive') }}</span>
-                                                    <span class="dp-platform-radio-circle"></span>
-                                                </div>
-                                                <p class="dp-platform-card-desc">Berikan akses lewat tautan {{ __('microsite.google_drive') }}.</p>
-                                            </div>
-                                        </div>
-                                    </label>
-
                                     <label class="dp-platform-card-wrapper" id="dp-deliv-external-wrapper">
                                         <input type="radio" name="dpDeliverableType" value="external" onchange="changeDpDeliverableType(this.value)">
                                         <div class="dp-platform-card">
@@ -162,43 +149,54 @@
                                                     <span class="dp-platform-card-title">{{ __('microsite.external_link') }}</span>
                                                     <span class="dp-platform-radio-circle"></span>
                                                 </div>
-                                                <p class="dp-platform-card-desc">Tautkan file dari platform atau website eksternal lainnya.</p>
+                                                <p class="dp-platform-card-desc">{{ __('microsite.external_link_desc') }}</p>
                                             </div>
                                         </div>
                                     </label>
                                 </div>
 
                                 <!-- Upload Section -->
-                                <div id="dpDeliverableUploadSection">
-                                    <div class="dp-form-row-box" onclick="document.getElementById('dpDeliverableFile').click()" style="cursor: pointer; justify-content: space-between;">
-                                        <span class="dp-row-label" style="min-width: auto; margin-right: 0;">File Produk:</span>
-                                        <div style="flex: 1; text-align: right; color: #9ca3af; font-size: 14px;">
-                                            <i class="fas fa-paperclip" style="margin-right: 5px;"></i>
-                                            <span>Pilih file...</span>
+                                <div id="dpDeliverableUploadSection" class="dp-deliverable-upload-section">
+                                    <label class="dp-file-picker-box" for="dpDeliverableFile">
+                                        <div class="dp-file-picker-icon" aria-hidden="true">
+                                            <i class="fas fa-cloud-arrow-up"></i>
                                         </div>
-                                        <input type="file" id="dpDeliverableFile" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx" style="display: none;" onchange="handleDpDeliverableFile(this)">
-                                    </div>
+                                        <div class="dp-file-picker-text">
+                                            <span class="dp-file-picker-title">Pilih File Produk</span>
+                                            <span class="dp-file-picker-hint">Format: PDF, DOC, DOCX, JPG, PNG, ZIP, RAR</span>
+                                        </div>
+                                        <span class="dp-file-picker-cta">
+                                            <i class="fas fa-paperclip" aria-hidden="true"></i> Pilih File
+                                        </span>
+                                        <input type="file" id="dpDeliverableFile" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.zip,.rar" style="display: none;" onchange="handleDpDeliverableFile(this)">
+                                    </label>
+
                                     <div id="dpDeliverableFilePreview" class="file-upload-progress-card" style="display: none;">
                                         <div class="file-progress-header">
                                             <div class="file-info-group">
-                                                <div class="file-icon-wrapper" id="dpFileIconWrapper">
+                                                <div class="file-icon-wrapper" id="dpFileIconWrapper" aria-hidden="true">
                                                     <i class="fas fa-file-alt" id="dpFileIcon"></i>
                                                 </div>
                                                 <div class="file-text-details">
-                                                    <div class="file-name" id="dpDeliverableFileName">filename.pdf</div>
+                                                    <div class="file-name" id="dpDeliverableFileName" title="filename.pdf">filename.pdf</div>
                                                     <div class="file-meta" id="dpDeliverableFileSize">0 KB</div>
                                                 </div>
                                             </div>
-                                            <div class="file-status-badge" id="dpFileStatusBadge">
-                                                <span class="badge-dot" id="dpFileBadgeDot"></span>
-                                                <span id="dpFileStatusText">Mengunggah...</span>
+                                            <div class="file-actions-group">
+                                                <div class="file-status-badge" id="dpFileStatusBadge">
+                                                    <span class="badge-dot" id="dpFileBadgeDot"></span>
+                                                    <span id="dpFileStatusText">Memuat...</span>
+                                                </div>
+                                                <button type="button" class="btn-remove-file" onclick="removeDpDeliverableFile()" aria-label="Hapus Berkas" title="Hapus Berkas">
+                                                    <i class="fas fa-times" aria-hidden="true"></i>
+                                                </button>
                                             </div>
-                                            <button type="button" class="btn-remove-file" onclick="removeDpDeliverableFile()" aria-label="Hapus Berkas" title="Hapus Berkas">
-                                                <i class="fas fa-times"></i>
-                                            </button>
                                         </div>
-                                        <div class="file-progress-track">
-                                            <div class="file-progress-fill" id="dpFileProgressFill" style="width: 0%;"></div>
+                                        <div class="file-progress-bar-row">
+                                            <div class="file-progress-track">
+                                                <div class="file-progress-fill" id="dpFileProgressFill" style="width: 0%;"></div>
+                                            </div>
+                                            <span class="file-progress-percent" id="dpFileProgressPercent">0%</span>
                                         </div>
                                     </div>
                                 </div>
@@ -271,7 +269,7 @@
                                     <span class="dp-row-label">Minimal Qty:</span>
                                     <input type="number" id="dpMinQty" class="dp-row-input" value="1" min="1" oninput="updateDpQtyField('min', this.value)">
                                 </div>
-                                <div style="font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; margin-bottom: 12px; margin-top: 24px; letter-spacing: 0.05em;">Tipe Maksimal Qty</div>
+                                <div style="font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; margin-bottom: 12px; margin-top: 24px; letter-spacing: 0.05em;">Pengaturan Stok Produk</div>
                                 <div class="dp-platform-cards-grid">
                                     <label class="dp-platform-card-wrapper active" id="dp-qty-unlimited-wrapper">
                                         <input type="radio" name="dpQtyLimitType" value="unlimited" onchange="changeDpQtyLimitType(this.value)" checked>
@@ -281,7 +279,7 @@
                                                     <span class="dp-platform-card-title">Tak Terbatas</span>
                                                     <span class="dp-platform-radio-circle"></span>
                                                 </div>
-                                                <p class="dp-platform-card-desc">Pembeli dapat membeli produk tanpa batasan jumlah.</p>
+                                                <p class="dp-platform-card-desc">Pembeli dapat membeli produk tanpa batasan stok.</p>
                                             </div>
                                         </div>
                                     </label>
@@ -291,19 +289,88 @@
                                         <div class="dp-platform-card">
                                             <div class="dp-platform-card-content">
                                                 <div class="dp-platform-card-header">
-                                                    <span class="dp-platform-card-title">Terbatas</span>
+                                                    <span class="dp-platform-card-title">Terbatas (Pakai Stok)</span>
                                                     <span class="dp-platform-radio-circle"></span>
                                                 </div>
-                                                <p class="dp-platform-card-desc">Tentukan batas maksimal jumlah yang bisa dibeli.</p>
+                                                <p class="dp-platform-card-desc">Stok berkurang otomatis setiap pembelian. Tombol jadi "Stok Habis" saat 0.</p>
                                             </div>
                                         </div>
                                     </label>
                                 </div>
 
                                 <div id="dpMaxQtySection" style="display: none;">
-                                    <div class="dp-form-row-box">
-                                        <span class="dp-row-label">Maksimal Qty:</span>
-                                        <input type="number" id="dpMaxQty" class="dp-row-input" placeholder="Misal: 10" min="1" oninput="updateDpQtyField('max', this.value)">
+                                    {{-- Mode buat baru / ubah dari Tak Terbatas -> Terbatas --}}
+                                    <div id="dpInitialStockSection" class="dp-stock-panel">
+                                        <label class="dp-stock-field-label" for="dpMaxQty">Stok Awal (Qty)</label>
+                                        <div class="dp-stock-stepper">
+                                            <button type="button" class="dp-stock-step-btn is-dec" id="dpInitialStockDecBtn" onclick="stepDpInitialStock(-1)" aria-label="Kurangi stok awal">
+                                                <i class="fas fa-minus" aria-hidden="true"></i>
+                                            </button>
+                                            <input type="text" id="dpMaxQty" class="dp-stock-stepper-input" placeholder="0" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="return allowOnlyDigitsKey(event)" oninput="sanitizeDpStockInput(this)" onpaste="handleDigitsOnlyPaste(event, this)">
+                                            <button type="button" class="dp-stock-step-btn is-inc" id="dpInitialStockIncBtn" onclick="stepDpInitialStock(1)" aria-label="Tambah stok awal">
+                                                <i class="fas fa-plus" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                        <div class="dp-stock-feedback">
+                                            <i class="fas fa-circle-info" aria-hidden="true"></i>
+                                            <span>Hanya angka (0–9), tanpa simbol + atau -. Isi 0 jika stok habis.</span>
+                                        </div>
+                                    </div>
+
+                                    {{-- Mode edit produk yang sudah memakai stok: Stok saat ini read-only + Ubah stok (+/-) --}}
+                                    <div id="dpEditStockSection" class="dp-stock-panel" style="display: none;">
+                                        <div class="dp-stock-summary">
+                                            <div class="dp-stock-stat-card">
+                                                <div class="dp-stock-stat-icon" aria-hidden="true">
+                                                    <i class="fas fa-boxes-stacked"></i>
+                                                </div>
+                                                <div class="dp-stock-stat-meta">
+                                                    <span class="dp-stock-stat-label">Stok Saat Ini</span>
+                                                    <span id="dpCurrentStockDisplay" class="dp-stock-stat-value">0 pcs</span>
+                                                </div>
+                                            </div>
+
+                                            <div class="dp-stock-summary-arrow" aria-hidden="true">
+                                                <i class="fas fa-arrow-right"></i>
+                                            </div>
+
+                                            <div class="dp-stock-stat-card is-result" id="dpResultStockCard">
+                                                <div class="dp-stock-stat-icon" aria-hidden="true">
+                                                    <i class="fas fa-layer-group" id="dpResultStockIcon"></i>
+                                                </div>
+                                                <div class="dp-stock-stat-meta">
+                                                    <span class="dp-stock-stat-label">Stok Akhir</span>
+                                                    <span id="dpResultStockDisplay" class="dp-stock-stat-value">0 pcs</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <span class="dp-stock-field-label">Mode Perubahan Stok</span>
+                                        <div class="dp-stock-mode-tabs" role="group" aria-label="Pilih mode perubahan stok">
+                                            <button type="button" id="dpStockAdjustAddBtn" class="dp-stock-mode-btn is-active-add" aria-pressed="true" onclick="setDpStockAdjustmentType('add')">
+                                                <i class="fas fa-plus-circle" aria-hidden="true"></i>
+                                                <span>Tambah Stok</span>
+                                            </button>
+                                            <button type="button" id="dpStockAdjustSubBtn" class="dp-stock-mode-btn" aria-pressed="false" onclick="setDpStockAdjustmentType('subtract')">
+                                                <i class="fas fa-minus-circle" aria-hidden="true"></i>
+                                                <span>Kurangi Stok</span>
+                                            </button>
+                                        </div>
+
+                                        <label class="dp-stock-field-label" for="dpStockAdjustAmount" id="dpStockAdjustLabel">Jumlah Penambahan</label>
+                                        <div class="dp-stock-stepper">
+                                            <button type="button" class="dp-stock-step-btn is-dec" id="dpStockAdjustDecBtn" onclick="stepDpStockAdjustment(-1)" aria-label="Kurangi jumlah perubahan stok">
+                                                <i class="fas fa-minus" aria-hidden="true"></i>
+                                            </button>
+                                            <input type="text" id="dpStockAdjustAmount" class="dp-stock-stepper-input" placeholder="0" inputmode="numeric" pattern="[0-9]*" autocomplete="off" onkeydown="return allowOnlyDigitsKey(event)" oninput="sanitizeDpStockAdjustInput(this)" onpaste="handleDigitsOnlyPaste(event, this)">
+                                            <button type="button" class="dp-stock-step-btn is-inc" id="dpStockAdjustIncBtn" onclick="stepDpStockAdjustment(1)" aria-label="Tambah jumlah perubahan stok">
+                                                <i class="fas fa-plus" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+
+                                        <div class="dp-stock-quick-pills" id="dpStockQuickPills" role="group" aria-label="Pilihan cepat jumlah stok"></div>
+
+                                        <div id="dpStockAdjustPreview" class="dp-stock-feedback" role="status" aria-live="polite" style="display: none;"></div>
                                     </div>
                                 </div>
                             </div>
@@ -342,24 +409,6 @@
                             <div style="display: flex; gap: 10px;">
                                 <button type="button" class="dp-btn-prev" id="btn-dp-prev" onclick="prevDigitalProductStep()" style="display: none;">Kembali</button>
                                 <button type="button" class="dp-btn-next" id="btn-dp-next" onclick="nextDigitalProductStep()">Lanjut <i class="fas fa-arrow-right" style="margin-left: 8px;"></i></button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Submit Upload Progress Modal Overlay for Microsite Wizard -->
-                    <div id="dpSubmitUploadModal" class="submit-upload-modal-overlay" style="display: none;">
-                        <div class="submit-upload-modal-card">
-                            <div class="modal-spinner-icon">
-                                <i class="fas fa-cloud-upload-alt fa-bounce"></i>
-                            </div>
-                            <h3 class="modal-title">Mengunggah Produk Digital...</h3>
-                            <p class="modal-desc" id="dpSubmitModalDesc">Sedang mengirim berkas produk dan data ke server. Mohon jangan menutup halaman ini.</p>
-                            <div class="submit-progress-track">
-                                <div class="submit-progress-fill" id="dpSubmitModalProgressFill" style="width: 0%;"></div>
-                            </div>
-                            <div class="submit-progress-meta">
-                                <span id="dpSubmitModalBytesText">0 MB / 0 MB</span>
-                                <span id="dpSubmitModalPercentText">0%</span>
                             </div>
                         </div>
                     </div>

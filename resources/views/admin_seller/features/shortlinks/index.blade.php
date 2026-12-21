@@ -48,9 +48,9 @@
             desc_placeholder: "{{ __('shortlink.desc_placeholder') }}"
         },
         routes: {
-            updateBase: "{{ url('/admin/shortlinks') }}"
+            updateBase: "{{ route('admin.shortlinks.index', [], false) }}"
         }
     };
 </script>
-<script src="{{ asset('js/pages/shortlink.js') }}"></script>
+<script src="{{ asset('js/pages/shortlink.js') }}?v={{ file_exists(public_path('js/pages/shortlink.js')) ? filemtime(public_path('js/pages/shortlink.js')) : '1.0' }}"></script>
 @endpush

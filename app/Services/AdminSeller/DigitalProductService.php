@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class DigitalProductService
 {
@@ -74,15 +75,29 @@ class DigitalProductService
     }
 
     /**
-     * Update an existing digital product.
+     * Store a deliverable file uploaded from the microsite product editor.
      */
-    public function updateProduct(DigitalProduct $product, array $data, $imageFiles = null, $platformFile = null, $existingMedia = null): DigitalProduct
+    public function storeDeliverableFile($file): string
+    {
+        return $this->handleFileUpload($file);
+    }
+
+    /**
+     * Update an existing digital product.
+     *
+     * @param  array{type: string, amount: int}|null  $stockAdjustment
+     */
+    public function updateProduct(DigitalProduct $product, array $data, $imageFiles = null, $platformFile = null, $existingMedia = null, ?array $stockAdjustment = null): DigitalProduct
     {
         if ($data['platform_type'] === 'upload' && $platformFile) {
             if ($product->platform_file) {
                 Storage::disk('public')->delete($product->platform_file);
             }
             $data['platform_file'] = $this->handleFileUpload($platformFile);
+        } elseif ($data['platform_type'] === 'upload' && ! empty($data['platform_file']) && $data['platform_file'] !== $product->platform_file) {
+            if ($product->platform_file) {
+                Storage::disk('public')->delete($product->platform_file);
+            }
         } elseif ($data['platform_type'] !== 'upload') {
             if ($product->platform_file) {
                 Storage::disk('public')->delete($product->platform_file);
@@ -177,13 +192,25 @@ class DigitalProductService
             $data['rejection_reason'] = null;
         }
 
-        DB::transaction(function () use ($product, $data) {
+        DB::transaction(function () use ($product, $data, $stockAdjustment) {
+            $logProperties = ['product_id' => $product->id, 'title' => $product->title];
+
+            if (! empty($data['has_quantity_limit'])) {
+                $lockedProduct = DigitalProduct::whereKey($product->id)->lockForUpdate()->first();
+                if ($lockedProduct && $lockedProduct->hasStockLimit()) {
+                    $logProperties = array_merge(
+                        $logProperties,
+                        $this->applyStockAdjustment($lockedProduct, $data, $stockAdjustment)
+                    );
+                }
+            }
+
             $product->update($data);
 
             ActivityLogger::log(
                 'update_product',
                 'Seller '.(Auth::user()->name ?? 'Seller')." memperbarui informasi produk digital: '{$product->title}'.",
-                ['product_id' => $product->id, 'title' => $product->title]
+                $logProperties
             );
         });
 
@@ -217,6 +244,65 @@ class DigitalProductService
         });
 
         return $msg;
+    }
+
+    /**
+     * Apply an atomic stock adjustment using the locked database quantity as source of truth.
+     *
+     * @param  array{type: string, amount: int}|null  $stockAdjustment
+     * @return array<string, int|string>
+     */
+    private function applyStockAdjustment(DigitalProduct $lockedProduct, array &$data, ?array $stockAdjustment): array
+    {
+        $currentQuantity = max(0, (int) ($lockedProduct->quantity ?? 0));
+
+        // Saat mode edit produk yang sudah memiliki stok, abaikan overwrite langsung jika tidak ada adjustment
+        if ($stockAdjustment === null) {
+            $data['quantity'] = $currentQuantity;
+
+            return [];
+        }
+
+        $type = $stockAdjustment['type'];
+        $amount = max(0, (int) $stockAdjustment['amount']);
+
+        if ($amount === 0) {
+            $data['quantity'] = $currentQuantity;
+
+            return [];
+        }
+
+        if ($type === 'subtract') {
+            if ($amount > $currentQuantity) {
+                throw ValidationException::withMessages([
+                    'stock_adjustment_amount' => "Pengurangan stok melebihi stok saat ini ({$currentQuantity}). Stok tidak boleh minus.",
+                ]);
+            }
+            $nextQuantity = $currentQuantity - $amount;
+        } else {
+            if ($currentQuantity + $amount > 10000000) {
+                throw ValidationException::withMessages([
+                    'stock_adjustment_amount' => 'Total stok melebihi batas maksimal (10.000.000).',
+                ]);
+            }
+            $nextQuantity = $currentQuantity + $amount;
+        }
+
+        $data['quantity'] = $nextQuantity;
+
+        if ($currentQuantity === 0 && $nextQuantity > 0) {
+            DB::table('notification_reads')
+                ->where('user_id', $lockedProduct->user_id)
+                ->where('notification_key', 'oos_'.$lockedProduct->id)
+                ->delete();
+        }
+
+        return [
+            'stock_before' => $currentQuantity,
+            'stock_after' => $nextQuantity,
+            'adjustment_type' => $type,
+            'adjustment_amount' => $amount,
+        ];
     }
 
     private function handleImageUpload($file): string

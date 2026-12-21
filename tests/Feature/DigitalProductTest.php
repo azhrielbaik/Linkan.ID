@@ -277,4 +277,134 @@ class DigitalProductTest extends TestCase
         $newStoredPath = $product->media_files[1]['path'];
         \Illuminate\Support\Facades\Storage::disk('public')->assertExists($newStoredPath);
     }
+
+    public function test_upload_deliverable_file_success(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $pdfFile = \Illuminate\Http\UploadedFile::fake()->create('panduan-produk.pdf', 512, 'application/pdf');
+
+        $response = $this->actingAs($this->user)->postJson(
+            route('admin.elements.digital-product.upload-deliverable'),
+            ['deliverable_file' => $pdfFile]
+        );
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'filename' => 'panduan-produk.pdf',
+            ])
+            ->assertJsonStructure(['success', 'path', 'filename', 'size']);
+
+        $storedPath = (string) $response->json('path');
+        $this->assertStringStartsWith('digital_products/', $storedPath);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($storedPath);
+    }
+
+    public function test_upload_deliverable_file_rejects_disallowed_extension(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $invalidFile = \Illuminate\Http\UploadedFile::fake()->create('shell.php', 10, 'application/x-php');
+
+        $response = $this->actingAs($this->user)->postJson(
+            route('admin.elements.digital-product.upload-deliverable'),
+            ['deliverable_file' => $invalidFile]
+        );
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['deliverable_file']);
+    }
+
+    public function test_store_digital_product_with_uploaded_deliverable_path_success(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $uploadedPath = 'digital_products/12345_ebook.pdf';
+        \Illuminate\Support\Facades\Storage::disk('public')->put($uploadedPath, 'pdf content');
+
+        $response = $this->actingAs($this->user)->postJson(route('admin.elements.digital-product.store'), [
+            'title' => 'E-Book Preuploaded',
+            'description' => 'Produk dengan file yang sudah diunggah lebih dulu.',
+            'pricing_type' => 'fixed',
+            'price_fixed' => 75000,
+            'deliverable_type' => 'upload',
+            'uploaded_deliverable_path' => $uploadedPath,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'title' => 'E-Book Preuploaded',
+            ]);
+
+        $this->assertDatabaseHas('digital_products', [
+            'title' => 'E-Book Preuploaded',
+            'platform_type' => 'upload',
+            'platform_file' => $uploadedPath,
+            'deliverable_url' => $uploadedPath,
+        ]);
+    }
+
+    public function test_store_digital_product_rejects_invalid_uploaded_deliverable_path(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        foreach (['digital_products/../.env', 'digital_products/tidak-ada.pdf'] as $invalidPath) {
+            $response = $this->actingAs($this->user)->postJson(route('admin.elements.digital-product.store'), [
+                'title' => 'Produk Path Tidak Valid',
+                'pricing_type' => 'fixed',
+                'price_fixed' => 10000,
+                'deliverable_type' => 'upload',
+                'uploaded_deliverable_path' => $invalidPath,
+            ]);
+
+            $response->assertStatus(422)
+                ->assertJsonValidationErrors(['uploaded_deliverable_path']);
+        }
+    }
+
+    public function test_edit_digital_product_with_new_uploaded_deliverable_path_deletes_old_file(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $oldPath = 'digital_products/1000_old.pdf';
+        $newPath = 'digital_products/2000_new.pdf';
+        \Illuminate\Support\Facades\Storage::disk('public')->put($oldPath, 'old pdf');
+        \Illuminate\Support\Facades\Storage::disk('public')->put($newPath, 'new pdf');
+
+        $product = DigitalProduct::create([
+            'user_id' => $this->user->id,
+            'title' => 'Produk Update File',
+            'description' => 'Deskripsi',
+            'pricing_type' => 'fixed',
+            'price' => 50000,
+            'platform_type' => 'upload',
+            'platform_file' => $oldPath,
+            'deliverable_type' => 'upload',
+            'deliverable_url' => $oldPath,
+            'button_text' => 'Beli Sekarang',
+        ]);
+
+        $response = $this->actingAs($this->user)->postJson(route('admin.elements.digital-product.store'), [
+            'element_id' => $product->id,
+            'title' => 'Produk Update File',
+            'description' => 'Deskripsi',
+            'pricing_type' => 'fixed',
+            'price_fixed' => 50000,
+            'deliverable_type' => 'upload',
+            'uploaded_deliverable_path' => $newPath,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'id' => $product->id,
+            ]);
+
+        $product->refresh();
+        $this->assertSame($newPath, $product->platform_file);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($oldPath);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($newPath);
+    }
 }

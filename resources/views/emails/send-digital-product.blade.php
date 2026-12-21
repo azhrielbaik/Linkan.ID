@@ -7,6 +7,16 @@
 <body style="font-family: Arial, sans-serif; background-color: #f9f9f9; padding: 20px;">
     <div style="max-width: 600px; margin: auto; background: white; border-radius: 8px; padding: 30px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
 
+        @php
+            $logoPath = public_path('images/logo-email.png');
+            $logoSrc = (isset($message) && method_exists($message, 'embed') && file_exists($logoPath))
+                ? $message->embed($logoPath)
+                : asset('images/logo-email.png');
+        @endphp
+        <div style="text-align: center; margin-bottom: 24px;">
+            <img src="{{ $logoSrc }}" alt="Linkan" width="150" style="display: inline-block; width: 150px; max-width: 100%; height: auto; border: 0;">
+        </div>
+
         <h2 style="color: #ff7a00; margin-bottom: 20px;">Terima kasih, {{ $buyerName }}!</h2>
 
         <p>Berikut detail produk digital yang kamu beli:</p>

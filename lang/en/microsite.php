@@ -62,6 +62,8 @@ return [
     'access_product' => 'Access Product / Buy Now',
     'set_price' => 'Set price...',
     'stock' => 'Stock',
+    'remaining_stock' => 'Remaining stock',
+    'out_of_stock' => 'Out of Stock',
     'unlimited' => 'Unlimited',
     'product_details' => 'Product Details',
     'pricing' => 'Pricing',

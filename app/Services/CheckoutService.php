@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\MidtransStatus;
 use App\Enums\TransactionStatus;
+use App\Events\SellerNotificationEvent;
 use App\Jobs\SendDigitalProductEmailJob;
 use App\Mail\SendDigitalProductMail;
 use App\Models\DigitalProduct;
@@ -82,6 +83,15 @@ class CheckoutService
         ];
     }
 
+    public function stockUnavailableMessage(DigitalProduct $product): string
+    {
+        if ($product->isOutOfStock()) {
+            return 'Stok produk sudah habis.';
+        }
+
+        return 'Stok produk tidak mencukupi. Sisa stok: '.max(0, (int) ($product->quantity ?? 0)).'.';
+    }
+
     /**
      * Store transaction from frontend JS callback
      */
@@ -94,13 +104,24 @@ class CheckoutService
                 'initial_status' => $data['transaction_status'],
             ]);
 
+            $existingTransaction = Transaction::where('order_id', $data['order_id'])
+                ->lockForUpdate()
+                ->first();
+
             // Ubah status dari Midtrans ke status yang kita gunakan
             // PERBAIKAN: Untuk mencegah race condition dengan webhook, storeTransaction
             // hanya menyimpan status 'pending' untuk transaksi berbayar.
-            if ($data['total_price'] == 0) {
-                $status = TransactionStatus::SUCCESS;
-            } else {
-                $status = TransactionStatus::PENDING;
+            $status = ($data['total_price'] == 0)
+                ? TransactionStatus::SUCCESS
+                : TransactionStatus::PENDING;
+
+            $alreadySucceeded = $existingTransaction && $existingTransaction->status === TransactionStatus::SUCCESS;
+
+            if ($status === TransactionStatus::SUCCESS && ! $alreadySucceeded) {
+                $lockedProduct = DigitalProduct::whereKey($data['product_id'])->lockForUpdate()->first();
+                if ($lockedProduct && ! $lockedProduct->hasEnoughStock((int) $data['qty'])) {
+                    throw new \DomainException($this->stockUnavailableMessage($lockedProduct));
+                }
             }
 
             Log::channel('payment')->info('Store transaction status converted', [
@@ -127,15 +148,48 @@ class CheckoutService
                 'transaction_id' => $transaction->id,
             ]);
 
-            // Hanya kirim email jika transaksi otomatis sukses (misal: produk gratis)
-            if ($status === TransactionStatus::SUCCESS) {
-                $product = DigitalProduct::where('id', $data['product_id'])->lockForUpdate()->first();
+            // Hanya kurangi stok & kirim email jika transaksi otomatis sukses (misal: produk gratis)
+            if ($status === TransactionStatus::SUCCESS && ! $alreadySucceeded) {
+                $product = DigitalProduct::whereKey($data['product_id'])->lockForUpdate()->first();
                 if ($product) {
+                    $wasOutOfStock = $product->isOutOfStock();
+                    $product->decrementStock((int) $data['qty']);
+                    $this->notifyIfStockExhausted($product, $wasOutOfStock);
                     SendDigitalProductEmailJob::dispatch($product, $transaction)->afterCommit();
                 }
             }
 
             return $transaction;
+        });
+    }
+
+    protected function fetchMidtransStatus(string $orderId): object
+    {
+        return \Midtrans\Transaction::status($orderId);
+    }
+
+    private function notifyIfStockExhausted(DigitalProduct $product, bool $wasOutOfStock): void
+    {
+        if ($wasOutOfStock || ! $product->isOutOfStock() || ! $product->user_id) {
+            return;
+        }
+
+        // Hapus status "sudah dibaca" lama agar notifikasi stok habis muncul kembali sebagai unread
+        DB::table('notification_reads')
+            ->where('user_id', $product->user_id)
+            ->where('notification_key', 'oos_'.$product->id)
+            ->delete();
+
+        DB::afterCommit(function () use ($product) {
+            try {
+                broadcast(new SellerNotificationEvent((int) $product->user_id));
+            } catch (\Throwable $e) {
+                Log::warning('Failed to broadcast out-of-stock seller notification', [
+                    'product_id' => $product->id,
+                    'seller_id' => $product->user_id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         });
     }
 
@@ -154,7 +208,7 @@ class CheckoutService
                 return ['status' => 400, 'message' => 'Missing order_id in payload'];
             }
 
-            $status_response = \Midtrans\Transaction::status($payloadArray['order_id']);
+            $status_response = $this->fetchMidtransStatus($payloadArray['order_id']);
             $orderId = $status_response->order_id;
             $transactionStatusRaw = $status_response->transaction_status;
 
@@ -225,8 +279,15 @@ class CheckoutService
                     'amount' => $trx->total_price,
                 ]);
 
+                // Kunci & kurangi stok produk secara atomik
+                $product = DigitalProduct::whereKey($trx->product_id)->lockForUpdate()->first();
+                if ($product) {
+                    $wasOutOfStock = $product->isOutOfStock();
+                    $product->decrementStock((int) $trx->qty);
+                    $this->notifyIfStockExhausted($product, $wasOutOfStock);
+                }
+
                 // Update balance seller
-                $product = $trx->product;
                 if ($product && $product->user_id) {
                     $sellerId = $product->user_id;
 

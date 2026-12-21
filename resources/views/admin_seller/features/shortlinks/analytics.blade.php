@@ -32,9 +32,13 @@
             </div>
             <p class="sa-page-subtitle">
                 <i class="fas fa-link sa-dest-icon"></i>
+                @if($shortlink->hasSafeDestination())
                 <a href="{{ $shortlink->destination }}" target="_blank" rel="noopener noreferrer" class="sa-dest-url" title="{{ $shortlink->destination }}">
                     {{ $shortlink->destination }}
                 </a>
+                @else
+                <span class="sa-dest-url" title="{{ $shortlink->destination }}">{{ $shortlink->destination }}</span>
+                @endif
             </p>
         </div>
         

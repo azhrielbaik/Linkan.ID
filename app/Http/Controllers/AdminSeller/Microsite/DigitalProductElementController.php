@@ -10,6 +10,8 @@ use App\Services\AdminSeller\MicrositeElementManager;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class DigitalProductElementController extends Controller
 {
@@ -18,11 +20,46 @@ class DigitalProductElementController extends Controller
         protected MicrositeElementManager $elementManager
     ) {}
 
+    public function uploadDeliverable(Request $request)
+    {
+        $request->validate([
+            'deliverable_file' => 'required|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar|max:51200',
+        ], [
+            'deliverable_file.required' => 'Pilih file produk terlebih dahulu.',
+            'deliverable_file.mimes' => 'Format file harus PDF, DOC, DOCX, JPG, PNG, ZIP, atau RAR.',
+            'deliverable_file.max' => 'Ukuran file produk maksimal 50 MB.',
+        ]);
+
+        $file = $request->file('deliverable_file');
+        $storedPath = $this->digitalProductService->storeDeliverableFile($file);
+
+        return response()->json([
+            'success' => true,
+            'path' => $storedPath,
+            'filename' => $file->getClientOriginalName(),
+            'size' => $file->getSize(),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $request->validate([
             'title' => 'required|string|max:255',
             'element_id' => 'nullable|integer',
+            'quantity_min' => 'nullable|integer|min:1',
+            'quantity_max' => ['nullable', 'regex:/^[0-9]+$/', 'integer', 'min:0', 'max:10000000'],
+            'stock_adjustment_type' => ['nullable', 'in:add,subtract'],
+            'stock_adjustment_amount' => ['nullable', 'regex:/^[0-9]+$/', 'integer', 'min:0', 'max:1000000'],
+        ], [
+            'quantity_max.regex' => 'Stok awal hanya boleh berisi angka (0–9) tanpa simbol.',
+            'quantity_max.integer' => 'Stok awal hanya boleh berisi angka (0–9) tanpa simbol.',
+            'quantity_max.min' => 'Stok awal tidak boleh kurang dari 0.',
+            'quantity_max.max' => 'Stok awal maksimal 10.000.000.',
+            'stock_adjustment_type.in' => 'Jenis perubahan stok tidak valid.',
+            'stock_adjustment_amount.regex' => 'Jumlah perubahan stok hanya boleh berisi angka (0–9) tanpa simbol.',
+            'stock_adjustment_amount.integer' => 'Jumlah perubahan stok hanya boleh berisi angka (0–9) tanpa simbol.',
+            'stock_adjustment_amount.min' => 'Jumlah perubahan stok tidak boleh kurang dari 0.',
+            'stock_adjustment_amount.max' => 'Jumlah perubahan stok maksimal 1.000.000.',
         ]);
 
         $user = $request->user();
@@ -32,6 +69,16 @@ class DigitalProductElementController extends Controller
         $price = $pricingType === 'fixed' ? ($request->price_fixed ?? 0) : 0;
 
         $hasQtyLimit = ($request->has_quantity_limit === 'true' || $request->has_quantity_limit == 1);
+        $quantityValue = $hasQtyLimit
+            ? ($request->filled('quantity_max') ? (int) $request->input('quantity_max') : 0)
+            : null;
+        $stockAdjustment = null;
+        if ($hasQtyLimit && $request->filled('stock_adjustment_type')) {
+            $stockAdjustment = [
+                'type' => (string) $request->input('stock_adjustment_type'),
+                'amount' => $request->filled('stock_adjustment_amount') ? (int) $request->input('stock_adjustment_amount') : 0,
+            ];
+        }
         $isScheduled = ($request->is_scheduled === 'true' || $request->is_scheduled == 1);
 
         $deliverableType = $request->deliverable_type ?? $request->platform_type ?? 'link';
@@ -46,7 +93,7 @@ class DigitalProductElementController extends Controller
             'price_min' => $request->price_min,
             'price_max' => $request->price_max,
             'has_quantity_limit' => $hasQtyLimit,
-            'quantity' => $hasQtyLimit ? $request->quantity_max : null,
+            'quantity' => $quantityValue,
             'quantity_min' => $request->quantity_min ?? 1,
             'is_scheduled' => $isScheduled,
             'start_time' => ($isScheduled && $request->start_time) ? Carbon::parse($request->start_time) : null,
@@ -77,6 +124,17 @@ class DigitalProductElementController extends Controller
 
         $platformFile = $request->file('deliverable_file') ?? $request->file('platform_file');
 
+        if ($deliverableType === 'upload' && ! $platformFile && $request->filled('uploaded_deliverable_path')) {
+            $uploadedPath = (string) $request->input('uploaded_deliverable_path');
+            if (! $this->isValidUploadedDeliverablePath($uploadedPath)) {
+                throw ValidationException::withMessages([
+                    'uploaded_deliverable_path' => 'File produk yang diunggah tidak valid atau tidak ditemukan.',
+                ]);
+            }
+            $data['platform_file'] = $uploadedPath;
+            $data['deliverable_url'] = $uploadedPath;
+        }
+
         try {
             if ($request->element_id) {
                 $product = $this->digitalProductService->getProduct((int) $request->element_id, $user->id);
@@ -85,7 +143,8 @@ class DigitalProductElementController extends Controller
                     $data,
                     $imageFiles,
                     $platformFile,
-                    $request->input('existing_media')
+                    $request->input('existing_media'),
+                    $stockAdjustment
                 );
             } else {
                 $digitalProduct = $this->digitalProductService->storeProduct(
@@ -110,7 +169,11 @@ class DigitalProductElementController extends Controller
                 'success' => true,
                 'id' => $digitalProduct->id,
                 'title' => $digitalProduct->title,
+                'has_quantity_limit' => $digitalProduct->hasStockLimit(),
+                'quantity' => $digitalProduct->quantity,
             ]);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             Log::error('Gagal menyimpan produk digital element: '.$e->getMessage(), [
                 'exception' => $e,
@@ -176,5 +239,14 @@ class DigitalProductElementController extends Controller
             'id' => $product->id,
             'title' => $product->title,
         ]);
+    }
+
+    private function isValidUploadedDeliverablePath(string $path): bool
+    {
+        if (! str_starts_with($path, 'digital_products/') || str_contains($path, '..')) {
+            return false;
+        }
+
+        return Storage::disk('public')->exists($path);
     }
 }

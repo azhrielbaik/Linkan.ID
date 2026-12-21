@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class ShortlinkService
@@ -36,6 +37,10 @@ class ShortlinkService
 
     public function recordClick(Shortlink $shortlink, Request $request): RedirectResponse
     {
+        if (! $shortlink->hasSafeDestination()) {
+            abort(400, 'URL tujuan tidak valid.');
+        }
+
         $visitorId = $request->cookie('linkan_visitor');
         $isNewVisitor = false;
 
@@ -57,7 +62,10 @@ class ShortlinkService
 
         ProcessClickLocation::dispatch($click->id, $request->ip());
 
-        $response = redirect($shortlink->destination);
+        $response = redirect()->away($shortlink->destination);
+        if ($shortlink->hasPassword() || $shortlink->expires_at !== null) {
+            $response->header('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        }
         if ($isNewVisitor) {
             $response->cookie('linkan_visitor', $visitorId, 60 * 24 * 365);
         }
@@ -315,17 +323,32 @@ class ShortlinkService
     public function updateShortlink(User $user, Shortlink $shortlink, array $data): Shortlink
     {
         return DB::transaction(function () use ($shortlink, $user, $data) {
-            $shortlink->update([
+            $attributes = [
                 'title' => $data['title'] ?? null,
                 'slug' => $data['slug'],
-                'password' => $data['password'] ?? null,
                 'expires_at' => $data['expires_at'] ?? null,
-            ]);
+            ];
+
+            $passwordAction = 'unchanged';
+            if (! empty($data['remove_password'])) {
+                $attributes['password'] = null;
+                $passwordAction = 'removed';
+            } elseif (isset($data['password']) && $data['password'] !== '') {
+                $attributes['password'] = Hash::make($data['password']);
+                $passwordAction = 'updated';
+            }
+
+            $shortlink->update($attributes);
 
             ActivityLogger::log(
                 'update_shortlink',
                 'Seller '.($user->name ?? 'Seller')." memperbarui shortlink: '{$shortlink->slug}'",
-                ['slug' => $shortlink->slug, 'shortlink_id' => $shortlink->id],
+                [
+                    'slug' => $shortlink->slug,
+                    'shortlink_id' => $shortlink->id,
+                    'password_action' => $passwordAction,
+                    'has_expiry' => $shortlink->expires_at !== null,
+                ],
                 $user->id ?? null
             );
 
