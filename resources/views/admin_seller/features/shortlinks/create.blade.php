@@ -34,6 +34,8 @@
 <!-- SLIDE OUT PANEL -->
 @include('admin_seller.features.shortlinks.partials._side-panel')
 
+@include('admin_seller.features.shortlinks.partials._delete-dialog')
+
 @endsection
 
 @push("scripts")

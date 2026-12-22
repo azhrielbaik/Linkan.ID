@@ -684,8 +684,26 @@
 
         <!-- Right Column: Details -->
         <div class="product-right">
+            @php
+                $hasStockLimit = $product->hasStockLimit();
+                $availableStock = $hasStockLimit ? max(0, (int) ($product->quantity ?? 0)) : null;
+                $isOutOfStock = $product->isOutOfStock();
+                if (! $hasStockLimit) {
+                    $stockBadgeText = '∞ ' . __('microsite.unlimited');
+                    $stockBadgeStyle = 'color: #475569; background: #f1f5f9;';
+                } elseif ($isOutOfStock) {
+                    $stockBadgeText = __('microsite.out_of_stock');
+                    $stockBadgeStyle = 'color: #dc2626; background: #fef2f2;';
+                } elseif ($availableStock <= 5) {
+                    $stockBadgeText = 'Menipis: ' . $availableStock . ' pcs';
+                    $stockBadgeStyle = 'color: #d97706; background: #fffbeb;';
+                } else {
+                    $stockBadgeText = 'Stok: ' . $availableStock . ' pcs';
+                    $stockBadgeStyle = 'color: #16a34a; background: #f0fdf4;';
+                }
+            @endphp
             <div class="tags">
-                <span class="tag-stock">In Stock</span>
+                <span class="tag-stock" style="{{ $stockBadgeStyle }}">{{ $stockBadgeText }}</span>
                 <span class="tag-category">Digital Product</span>
             </div>
             
@@ -711,12 +729,6 @@
                 </div>
                 <div class="reviews">(236 reviews)</div>
             </div>
-            
-            @php
-                $hasStockLimit = $product->hasStockLimit();
-                $availableStock = $hasStockLimit ? max(0, (int) ($product->quantity ?? 0)) : null;
-                $isOutOfStock = $product->isOutOfStock();
-            @endphp
 
             <div class="qty-wrap">
                 <div class="label">QTY:</div>

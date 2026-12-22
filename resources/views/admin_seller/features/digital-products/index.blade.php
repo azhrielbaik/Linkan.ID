@@ -4,6 +4,7 @@
 
 @push("styles")
 <link rel="stylesheet" href="{{ asset('css/pages/beranda.css') }}">
+<link rel="stylesheet" href="{{ asset('css/admin/stock-adjust-modal.css') }}?v={{ file_exists(public_path('css/admin/stock-adjust-modal.css')) ? filemtime(public_path('css/admin/stock-adjust-modal.css')) : '1.0' }}">
 <style>
     /* Header Layout */
     .store-header-row {
@@ -226,7 +227,7 @@
         color: #fbbf24;
     }
     .star-empty {
-        color: #e2e8f0;
+        color: #cbd5e1;
     }
 
     @media (max-width: 768px) {
@@ -362,6 +363,72 @@
         background: transparent !important;
         color: #ffffff !important;
     }
+    html.dark .star-empty {
+        color: #475569;
+    }
+
+    .store-filter-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 18px;
+    }
+    .store-filter-chip {
+        padding: 6px 13px;
+        border-radius: 999px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        color: #475569;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+    .store-filter-chip.is-active {
+        border-color: #f97316;
+        background: #fff7ed;
+        color: #c2410c;
+    }
+    .store-stock-overlay-badge {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        z-index: 2;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+    .store-card-meta-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid #f1f5f9;
+    }
+    .store-microsite-chip {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #64748b;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        padding: 3px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+    }
+    html.dark .store-filter-chip,
+    html.dark .store-microsite-chip {
+        background: #1c212e;
+        border-color: #2a3241;
+        color: #cbd5e1;
+    }
+    html.dark .store-filter-chip.is-active {
+        background: rgba(249, 115, 22, 0.15);
+        border-color: #f97316;
+        color: #fdba74;
+    }
+    html.dark .store-card-meta-row {
+        border-top-color: #2a3241;
+    }
 </style>
 @endpush
 
@@ -382,10 +449,36 @@
         </div>
     </div>
 
+    <!-- Quick Stock & Attachment Filter Chips -->
+    <div class="store-filter-chips" role="group" aria-label="Filter produk">
+        <button type="button" class="store-filter-chip is-active" data-store-filter="all" onclick="setStoreFilter('all', this)">Semua</button>
+        <button type="button" class="store-filter-chip" data-store-filter="low_stock" onclick="setStoreFilter('low_stock', this)">Stok Menipis (1–5)</button>
+        <button type="button" class="store-filter-chip" data-store-filter="out_of_stock" onclick="setStoreFilter('out_of_stock', this)">Stok Habis (0)</button>
+        <button type="button" class="store-filter-chip" data-store-filter="unlimited" onclick="setStoreFilter('unlimited', this)">∞ Tak Terbatas</button>
+        <button type="button" class="store-filter-chip" data-store-filter="unattached" onclick="setStoreFilter('unattached', this)">Belum Dipasang</button>
+    </div>
+
     <!-- Product Grid -->
     <div class="store-product-grid">
         @forelse($products as $product)
-            <div class="store-product-card" onclick="window.location.href = '{{ route('admin.digital-products.show', $product->id) }}'" style="cursor: pointer;">
+            @php
+                $hasStockLimit = $product->hasStockLimit();
+                $stockQty = $hasStockLimit ? max(0, (int) ($product->quantity ?? 0)) : null;
+                $stockStatus = ! $hasStockLimit ? 'unlimited' : ($stockQty <= 0 ? 'out_of_stock' : ($stockQty <= 5 ? 'low_stock' : 'in_stock'));
+                $stockLabel = match ($stockStatus) {
+                    'unlimited' => '∞ Tak Terbatas',
+                    'out_of_stock' => 'Stok Habis',
+                    'low_stock' => "Menipis: {$stockQty} pcs",
+                    default => "Stok: {$stockQty} pcs",
+                };
+                $micrositeCount = (int) ($micrositeCounts[$product->id] ?? 0);
+            @endphp
+            <div class="store-product-card"
+                 data-stock-card-id="{{ $product->id }}"
+                 data-stock-status="{{ $stockStatus }}"
+                 data-microsite-count="{{ $micrositeCount }}"
+                 onclick="window.location.href = '{{ route('admin.digital-products.show', $product->id) }}'"
+                 style="cursor: pointer;">
                 
                 <!-- Delete Form (appears on hover) -->
                 <form action="{{ route('admin.digital-products.destroy', $product->id) }}" method="POST" style="margin:0;" onsubmit="event.stopPropagation(); return confirm('Apakah Anda yakin ingin menghapus produk ini?');">
@@ -398,6 +491,9 @@
 
                 <!-- Image Section -->
                 <div style="position: relative;">
+                    <span class="stock-badge-live is-{{ $stockStatus }} store-stock-overlay-badge"
+                          data-stock-badge-id="{{ $product->id }}"
+                          data-stock-status="{{ $stockStatus }}">{{ $stockLabel }}</span>
                     <div class="store-card-img-wrap">
                         @if($product->image_url)
                             <img src="{{ $product->image_url }}" alt="{{ $product->title }}">
@@ -425,14 +521,28 @@
                             @endif
                         </div>
                         
-                        <!-- Hardcoded Rating to match design aesthetic -->
-                        <div class="store-card-rating">
-                            <i class="fas fa-star star-filled"></i>
-                            <i class="fas fa-star star-filled"></i>
-                            <i class="fas fa-star star-filled"></i>
-                            <i class="fas fa-star star-filled"></i>
-                            <i class="fas fa-star star-empty"></i>
+                        @php
+                            $reviewsCount = (int) ($product->reviews_count ?? 0);
+                            $avgRating = $reviewsCount > 0 ? (float) ($product->avg_rating ?? 0) : 0.0;
+                            $ratingLabel = $reviewsCount > 0
+                                ? 'Rating ' . number_format($avgRating, 1) . ' dari 5 (' . $reviewsCount . ' ulasan)'
+                                : 'Belum ada rating';
+                        @endphp
+                        <div class="store-card-rating" title="{{ $ratingLabel }}" aria-label="{{ $ratingLabel }}">
+                            @for ($i = 1; $i <= 5; $i++)
+                                @if ($reviewsCount > 0 && $i <= floor($avgRating))
+                                    <i class="fas fa-star star-filled" aria-hidden="true"></i>
+                                @elseif ($reviewsCount > 0 && ($i - $avgRating) < 1 && ($avgRating - floor($avgRating)) >= 0.5)
+                                    <i class="fas fa-star-half-alt star-filled" aria-hidden="true"></i>
+                                @else
+                                    <i class="far fa-star star-empty" aria-hidden="true"></i>
+                                @endif
+                            @endfor
                         </div>
+                    </div>
+
+                    <div class="store-card-meta-row" onclick="event.stopPropagation();">
+                        <span class="store-microsite-chip">{{ $micrositeCount }} microsite</span>
                     </div>
                 </div>
 
@@ -450,22 +560,41 @@
     </div>
 
 </div>
+
+@include('admin_seller.partials._stock-adjust-modal')
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/admin/stock-adjust-modal.js') }}?v={{ file_exists(public_path('js/admin/stock-adjust-modal.js')) ? filemtime(public_path('js/admin/stock-adjust-modal.js')) : '1.0' }}"></script>
 <script>
+let currentStoreFilter = 'all';
+
+function setStoreFilter(filter, btn) {
+    currentStoreFilter = filter;
+    document.querySelectorAll('.store-filter-chip').forEach(chip => chip.classList.remove('is-active'));
+    if (btn) btn.classList.add('is-active');
+    filterStoreProducts(document.getElementById('storeSearchInput')?.value || '');
+}
+
 function filterStoreProducts(query) {
     const q = (query || '').toLowerCase().trim();
     const cards = document.querySelectorAll('.store-product-grid .store-product-card');
     cards.forEach(card => {
         const titleEl = card.querySelector('.store-card-title');
         const title = titleEl ? titleEl.textContent.toLowerCase() : '';
-        if (!q || title.includes(q)) {
-            card.style.display = '';
-        } else {
-            card.style.display = 'none';
-        }
+        const matchesQuery = !q || title.includes(q);
+        const status = card.dataset.stockStatus || '';
+        const micrositeCount = parseInt(card.dataset.micrositeCount || '0', 10);
+
+        const matchesFilter = currentStoreFilter === 'all'
+            || (currentStoreFilter === 'unattached' && micrositeCount === 0)
+            || status === currentStoreFilter;
+
+        card.style.display = (matchesQuery && matchesFilter) ? '' : 'none';
     });
 }
+window.addEventListener('stock:updated', function () {
+    filterStoreProducts(document.getElementById('storeSearchInput')?.value || '');
+});
 </script>
 @endpush

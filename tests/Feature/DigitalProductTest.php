@@ -407,4 +407,67 @@ class DigitalProductTest extends TestCase
         \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($oldPath);
         \Illuminate\Support\Facades\Storage::disk('public')->assertExists($newPath);
     }
+
+    public function test_store_dashboard_renders_dynamic_product_ratings_and_empty_stars_when_unrated(): void
+    {
+        $unratedProduct = DigitalProduct::create([
+            'user_id' => $this->user->id,
+            'title' => 'Produk Tanpa Rating',
+            'pricing_type' => 'fixed',
+            'price' => 25000,
+            'platform_type' => 'other',
+            'deliverable_type' => 'other',
+            'deliverable_url' => 'https://example.com/unrated',
+            'button_text' => 'Beli Sekarang',
+        ]);
+
+        // Hidden review must NOT affect visible rating
+        \App\Models\ProductReview::create([
+            'product_id' => $unratedProduct->id,
+            'order_id' => 'ORD-HIDDEN-1',
+            'buyer_name' => 'Pembeli Tersembunyi',
+            'buyer_email' => 'hidden@example.com',
+            'rating' => 5,
+            'comment' => 'Disembunyikan',
+            'is_visible' => false,
+        ]);
+
+        $ratedProduct = DigitalProduct::create([
+            'user_id' => $this->user->id,
+            'title' => 'Produk Rating 3.5',
+            'pricing_type' => 'fixed',
+            'price' => 50000,
+            'platform_type' => 'other',
+            'deliverable_type' => 'other',
+            'deliverable_url' => 'https://example.com/rated',
+            'button_text' => 'Beli Sekarang',
+        ]);
+
+        \App\Models\ProductReview::create([
+            'product_id' => $ratedProduct->id,
+            'order_id' => 'ORD-RATED-1',
+            'buyer_name' => 'Budi',
+            'buyer_email' => 'budi@example.com',
+            'rating' => 3,
+            'comment' => 'Bagus',
+            'is_visible' => true,
+        ]);
+
+        \App\Models\ProductReview::create([
+            'product_id' => $ratedProduct->id,
+            'order_id' => 'ORD-RATED-2',
+            'buyer_name' => 'Siti',
+            'buyer_email' => 'siti@example.com',
+            'rating' => 4,
+            'comment' => 'Mantap',
+            'is_visible' => true,
+        ]);
+
+        $response = $this->actingAs($this->user)->get('/id/admin/digital-products');
+        $response->assertOk();
+        $response->assertSee('aria-label="Belum ada rating"', false);
+        $response->assertSee('aria-label="Rating 3.5 dari 5 (2 ulasan)"', false);
+        $response->assertSee('fa-star-half-alt star-filled', false);
+        $response->assertSee('far fa-star star-empty', false);
+    }
 }

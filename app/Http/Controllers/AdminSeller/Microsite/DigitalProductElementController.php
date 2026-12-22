@@ -20,6 +20,49 @@ class DigitalProductElementController extends Controller
         protected MicrositeElementManager $elementManager
     ) {}
 
+    public function availableProducts(Request $request)
+    {
+        $request->validate([
+            'appearance_id' => 'nullable|integer',
+        ]);
+
+        $user = $request->user();
+        $products = $this->digitalProductService->getPickerProductsForUser((int) $user->id);
+
+        if (! $request->filled('appearance_id')) {
+            return response()->json([
+                'success' => true,
+                'products' => $products,
+                'pinned_ids' => [],
+                'blocks_order' => '',
+            ]);
+        }
+
+        $appearance = Appearance::where('id', (int) $request->input('appearance_id'))
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (! $appearance) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Microsite tidak ditemukan.',
+            ], 404);
+        }
+
+        $pinnedIds = $appearance->digitalProducts()
+            ->pluck('digital_products.id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        return response()->json([
+            'success' => true,
+            'products' => $products,
+            'pinned_ids' => $pinnedIds,
+            'blocks_order' => (string) ($appearance->blocks_order ?? ''),
+        ]);
+    }
+
     public function uploadDeliverable(Request $request)
     {
         $request->validate([
@@ -89,7 +132,6 @@ class DigitalProductElementController extends Controller
             'description' => $request->description,
             'pricing_type' => $pricingType,
             'price' => $price,
-            'sale_price' => null,
             'price_min' => $request->price_min,
             'price_max' => $request->price_max,
             'has_quantity_limit' => $hasQtyLimit,
@@ -104,6 +146,18 @@ class DigitalProductElementController extends Controller
             'platform_url' => $deliverableUrl,
             'button_text' => 'Beli Sekarang',
         ];
+
+        if ($request->filled('element_id')) {
+            if ($request->has('sale_price')) {
+                $data['sale_price'] = $request->filled('sale_price') ? $request->input('sale_price') : null;
+            } elseif ($request->has('sale_price_raw')) {
+                $data['sale_price'] = $request->filled('sale_price_raw') ? $request->input('sale_price_raw') : null;
+            }
+        } else {
+            $data['sale_price'] = $request->filled('sale_price')
+                ? $request->input('sale_price')
+                : ($request->filled('sale_price_raw') ? $request->input('sale_price_raw') : null);
+        }
 
         // Collect uploaded images (either as photos/image array or media_$i)
         $imageFiles = [];
@@ -161,6 +215,7 @@ class DigitalProductElementController extends Controller
                         ->first();
                     if ($appearance) {
                         $appearance->addBlock('digitalproduct_'.$digitalProduct->id);
+                        $appearance->attachDigitalProductPivot($digitalProduct->id);
                     }
                 }
             }
@@ -233,6 +288,7 @@ class DigitalProductElementController extends Controller
         }
 
         $appearance->addBlock($key);
+        $appearance->attachDigitalProductPivot($product->id);
 
         return response()->json([
             'success' => true,

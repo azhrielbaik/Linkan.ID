@@ -36,6 +36,156 @@
     // ============================================================
 
     let currentDpMode = null; // 'pick' | 'create'
+    let tokoFetchController = null;
+    let tokoFetchSequence = 0;
+    let latestServerPinnedIds = null;
+
+    function toSameOriginPath(rawUrl, fallbackPath) {
+        if (!rawUrl) return fallbackPath;
+        if (!/^https?:\/\//i.test(rawUrl)) return rawUrl;
+
+        try {
+            const parsed = new URL(rawUrl);
+            return parsed.pathname + parsed.search;
+        } catch (_) {
+            return fallbackPath;
+        }
+    }
+
+    function resolveDpAvailableUrl() {
+        const urlsEl = document.getElementById('micrositeEditorUrls');
+        const localeMatch = window.location.pathname.match(/^\/(id|en)(\/|$)/);
+        const fallback = (localeMatch ? '/' + localeMatch[1] : '') + '/admin/elements/digital-product/available';
+
+        return toSameOriginPath(urlsEl?.dataset?.routeDpAvailable, fallback);
+    }
+
+    function collectPinnedProductIds(explicitPinnedIds) {
+        if (Array.isArray(explicitPinnedIds)) {
+            return explicitPinnedIds.map(id => parseInt(id, 10)).filter(id => id > 0);
+        }
+
+        const ids = new Set();
+        const urlsEl = document.getElementById('micrositeEditorUrls');
+        (urlsEl?.dataset?.appearanceBlocksOrder || '').split(',').forEach(item => {
+            const trimmed = item.trim();
+            if (!trimmed.startsWith('digitalproduct_')) return;
+
+            const parsed = parseInt(trimmed.replace('digitalproduct_', ''), 10);
+            if (parsed > 0) ids.add(parsed);
+        });
+
+        document.querySelectorAll('.draggable-element-block[data-element-type="digital_product"][data-db-id]')
+            .forEach(el => {
+                const parsed = parseInt(el.dataset.dbId, 10);
+                if (parsed > 0) ids.add(parsed);
+            });
+
+        return Array.from(ids);
+    }
+
+    function createTokoLoadingView() {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 28px 16px; border: 1px dashed #e2e8f0; border-radius: 10px; background: #f8fafc; color: #64748b;';
+
+        const spinner = document.createElement('i');
+        spinner.className = 'fas fa-circle-notch fa-spin';
+        spinner.style.cssText = 'font-size: 22px; color: #ED842C;';
+        spinner.setAttribute('aria-hidden', 'true');
+
+        const label = document.createElement('div');
+        label.style.cssText = 'font-size: 13px; font-weight: 500;';
+        label.textContent = 'Memuat produk terbaru dari Toko...';
+
+        wrap.appendChild(spinner);
+        wrap.appendChild(label);
+        return wrap;
+    }
+
+    function renderTokoLoadingState() {
+        const list = document.getElementById('dpPickProductList');
+        const emptyMsg = document.getElementById('dpPickEmptyMsg');
+        if (!list) return;
+
+        if (emptyMsg) emptyMsg.style.display = 'none';
+        list.style.display = 'flex';
+        list.replaceChildren(createTokoLoadingView());
+    }
+
+    function createTokoWarningBanner() {
+        const notice = document.createElement('div');
+        notice.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 12px;';
+
+        const text = document.createElement('span');
+        text.textContent = 'Gagal menyinkronkan status terbaru. Menampilkan data terakhir.';
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.textContent = 'Coba lagi';
+        retryBtn.style.cssText = 'border: 1px solid #fca5a5; background: #fff; color: #b91c1c; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0;';
+        retryBtn.addEventListener('click', refreshTokoProductsFromServer);
+
+        notice.appendChild(text);
+        notice.appendChild(retryBtn);
+        return notice;
+    }
+
+    function applyFreshTokoPayload(data, urlsEl) {
+        window._tokoProducts = data.products;
+        latestServerPinnedIds = Array.isArray(data.pinned_ids)
+            ? data.pinned_ids.map(id => parseInt(id, 10)).filter(id => id > 0)
+            : null;
+
+        if (urlsEl && typeof data.blocks_order === 'string') {
+            urlsEl.dataset.appearanceBlocksOrder = data.blocks_order;
+        }
+
+        renderTokoProductList(data.products, latestServerPinnedIds);
+    }
+
+    function abortPendingTokoFetch() {
+        if (!tokoFetchController) return;
+        tokoFetchController.abort();
+        tokoFetchController = null;
+    }
+
+    function refreshTokoProductsFromServer() {
+        const urlsEl = document.getElementById('micrositeEditorUrls');
+        const appearanceId = urlsEl?.dataset?.appearanceId;
+        const query = appearanceId ? '?appearance_id=' + encodeURIComponent(appearanceId) : '';
+        const requestSeq = ++tokoFetchSequence;
+
+        abortPendingTokoFetch();
+        tokoFetchController = new AbortController();
+        renderTokoLoadingState();
+
+        fetch(resolveDpAvailableUrl() + query, {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'Cache-Control': 'no-cache',
+            },
+            cache: 'no-store',
+            signal: tokoFetchController.signal,
+        })
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success || !Array.isArray(data.products)) {
+                    throw new Error(data.message || `HTTP ${res.status}`);
+                }
+                return data;
+            })
+            .then(data => {
+                if (requestSeq !== tokoFetchSequence) return;
+                applyFreshTokoPayload(data, urlsEl);
+            })
+            .catch(err => {
+                if (err?.name === 'AbortError' || requestSeq !== tokoFetchSequence) return;
+                console.error('Gagal memuat daftar produk Toko terbaru:', err);
+                renderTokoProductList(window._tokoProducts || []);
+                document.getElementById('dpPickProductList')?.prepend(createTokoWarningBanner());
+            });
+    }
 
     function switchDpMode(mode) {
         currentDpMode = mode;
@@ -61,9 +211,9 @@
             if (btnNext) btnNext.style.display      = 'none';
             if (btnPrev) btnPrev.style.display      = 'none';
 
-            // Render list produk dari Toko
-            renderTokoProductList(window._tokoProducts || []);
+            refreshTokoProductsFromServer();
         } else {
+            abortPendingTokoFetch();
             if (modeCreateBtn) {
                 modeCreateBtn.style.borderColor = '#ED842C';
                 modeCreateBtn.style.background = '#fff7ed';
@@ -80,6 +230,13 @@
 
     window.switchDpMode = switchDpMode;
     window.MicrositeBuilder.switchDpMode = switchDpMode;
+    window.MicrositeBuilder.refreshTokoProducts = refreshTokoProductsFromServer;
+    window.MicrositeBuilder.syncTokoProductList = function () {
+        latestServerPinnedIds = null;
+        if (currentDpMode === 'pick') {
+            renderTokoProductList(window._tokoProducts || []);
+        }
+    };
 
     // Delegated click listener so clicking mode cards always responds immediately
     document.addEventListener('click', function(e) {
@@ -97,7 +254,7 @@
         }
     });
 
-    function renderTokoProductList(products) {
+    function renderTokoProductList(products, explicitPinnedIds) {
         const list     = document.getElementById('dpPickProductList');
         const emptyMsg = document.getElementById('dpPickEmptyMsg');
         const search   = (document.getElementById('dpPickSearch')?.value || '').toLowerCase().trim();
@@ -119,12 +276,7 @@
         emptyMsg.style.display = 'none';
         list.style.display     = 'flex';
 
-        // Dapatkan produk yang sudah di-pin ke microsite ini
-        const urlsEl      = document.getElementById('micrositeEditorUrls');
-        const blocksOrder = (urlsEl?.dataset?.appearanceBlocksOrder || '').split(',');
-        const pinnedIds   = blocksOrder
-            .filter(b => b.startsWith('digitalproduct_'))
-            .map(b => parseInt(b.replace('digitalproduct_', '')));
+        const pinnedIds = collectPinnedProductIds(explicitPinnedIds);
 
         filtered.forEach(product => {
             const isPinned = pinnedIds.includes(product.id);
@@ -158,14 +310,48 @@
             }
             card.appendChild(imgWrap);
 
-            // Info produk
+            // Info produk (aman dari XSS: gunakan textContent, bukan innerHTML)
             const info = document.createElement('div');
             info.style.flex = '1';
             info.style.minWidth = '0';
-            info.innerHTML = `
-                <div style="font-size: 13px; font-weight: 600; color: #0f172a; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${product.title}</div>
-                <div style="font-size: 12px; color: #64748b;">${product.price}</div>
-            `;
+
+            const titleEl = document.createElement('div');
+            titleEl.style.cssText = 'font-size: 13px; font-weight: 600; color: #0f172a; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+            titleEl.textContent = product.title || '';
+
+            const metaRow = document.createElement('div');
+            metaRow.style.cssText = 'display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: #64748b;';
+
+            const priceEl = document.createElement('span');
+            priceEl.textContent = product.price || '';
+            metaRow.appendChild(priceEl);
+
+            const hasLimit = Boolean(product.has_quantity_limit);
+            const qty = hasLimit ? Math.max(0, parseInt(product.quantity ?? 0, 10) || 0) : null;
+            const stockBadge = document.createElement('span');
+            if (!hasLimit) {
+                stockBadge.className = 'stock-badge-live is-unlimited';
+                stockBadge.textContent = '∞ Tak Terbatas';
+            } else if (qty <= 0) {
+                stockBadge.className = 'stock-badge-live is-out_of_stock';
+                stockBadge.textContent = 'Stok Habis (0)';
+            } else if (qty <= 5) {
+                stockBadge.className = 'stock-badge-live is-low_stock';
+                stockBadge.textContent = `Menipis: ${qty} pcs`;
+            } else {
+                stockBadge.className = 'stock-badge-live is-in_stock';
+                stockBadge.textContent = `Stok: ${qty} pcs`;
+            }
+            metaRow.appendChild(stockBadge);
+
+            const msCount = parseInt(product.microsite_count ?? 0, 10) || 0;
+            const msEl = document.createElement('span');
+            msEl.style.cssText = 'font-size: 11px; color: #94a3b8;';
+            msEl.textContent = `Dipasang di ${msCount} microsite`;
+            metaRow.appendChild(msEl);
+
+            info.appendChild(titleEl);
+            info.appendChild(metaRow);
             card.appendChild(info);
 
             // Tombol / Status
@@ -191,7 +377,7 @@
     }
 
     window.filterTokoProducts = function(query) {
-        renderTokoProductList(window._tokoProducts || []);
+        renderTokoProductList(window._tokoProducts || [], latestServerPinnedIds);
     };
 
     function pinTokoProductToMicrosite(product, btn) {
@@ -224,7 +410,13 @@
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                window.location.reload();
+                const isOutOfStock = Boolean(product.has_quantity_limit) && (parseInt(product.quantity ?? 0, 10) || 0) <= 0;
+                if (isOutOfStock && typeof window.showSuccessToast === 'function') {
+                    window.showSuccessToast('Produk ditambahkan dengan stok 0. Segera atur stok agar dapat dibeli.');
+                    setTimeout(() => window.location.reload(), 600);
+                } else {
+                    window.location.reload();
+                }
             } else {
                 alert(data.message || 'Gagal menambahkan produk.');
                 btn.disabled  = false;
@@ -368,28 +560,12 @@
 
         updateDigitalProductWizardUI();
 
-        // Reset mode selector
-        currentDpMode = null;
-        const modeSelector = document.getElementById('dpModeSelector');
-        if (modeSelector) modeSelector.style.display = 'block';
-        const pickPanel = document.getElementById('dpPickFromTokoPanel');
-        if (pickPanel) pickPanel.style.display = 'none';
-        const createPanel = document.getElementById('dpCreatePanel');
-        if (createPanel) createPanel.style.display = 'none';
+        // Default ke tab "Pilih dari Toko" saat membuka tambah produk digital
         const pickSearch = document.getElementById('dpPickSearch');
         if (pickSearch) pickSearch.value = '';
-        const btnNext = document.getElementById('btn-dp-next');
-        if (btnNext) btnNext.style.display = 'none';
-        const btnPrev = document.getElementById('btn-dp-prev');
-        if (btnPrev) btnPrev.style.display = 'none';
-
-        ['dpModePickBtn', 'dpModeCreateBtn'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.style.borderColor = '#e5e7eb';
-                el.style.background = '#fff';
-            }
-        });
+        const modeSelector = document.getElementById('dpModeSelector');
+        if (modeSelector) modeSelector.style.display = 'block';
+        switchDpMode('pick');
 
         // Show wizard
         document.getElementById('digitalProductWizardPanel').style.display = 'block';

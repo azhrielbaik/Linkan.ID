@@ -128,6 +128,11 @@
     function initLoadingInterceptors() {
         // 1. Standar Form Submit
         document.addEventListener('submit', function (e) {
+            const form = e.target;
+            const submitMethod = (e.submitter && e.submitter.getAttribute('formmethod')) || (form && form.getAttribute('method')) || '';
+            if (submitMethod.toLowerCase() === 'dialog') {
+                return;
+            }
             // Check if submission is prevented by another script
             if (!e.defaultPrevented) {
                 showGlobalLoader();

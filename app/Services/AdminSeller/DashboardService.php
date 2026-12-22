@@ -376,8 +376,8 @@ class DashboardService
                 : 'Belum terpasang di microsite';
 
             $targetUrl = $firstAppearanceId
-                ? route('admin.microsites.index', ['mode' => 'edit', 'id' => $firstAppearanceId])
-                : route('admin.digital-products.index');
+                ? route('admin.microsites.index', ['mode' => 'edit', 'id' => $firstAppearanceId, 'adjust_stock' => $product->id])
+                : route('admin.digital-products.index', ['adjust_stock' => $product->id]);
 
             $notifications[] = [
                 'id' => 'oos_'.$product->id,

@@ -87,5 +87,10 @@ return [
     'expired_title' => 'Link Expired',
     'expired_desc' => 'Shortlink :url has passed its access time limit and can no longer be opened.',
     'expired_at_label' => 'Expired at',
+    'delete' => 'Delete',
+    'delete_link' => 'Delete Link',
+    'delete_confirm_title' => 'Delete this link?',
+    'delete_confirm_desc' => 'Shortlink :url and all its click statistics will be permanently deleted and cannot be undone.',
+    'delete_confirm_btn' => 'Yes, Delete',
     'filter_oldest' => 'Oldest',
 ];

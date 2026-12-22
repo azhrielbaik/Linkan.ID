@@ -5,6 +5,7 @@
 
 @push("styles")
 <link rel="stylesheet" href="{{ asset('css/pages/mylinkan.css') }}?v={{ filemtime(public_path('css/pages/mylinkan.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/admin/stock-adjust-modal.css') }}?v={{ file_exists(public_path('css/admin/stock-adjust-modal.css')) ? filemtime(public_path('css/admin/stock-adjust-modal.css')) : '1.0' }}">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
 @endpush
 @section("content")
@@ -32,6 +33,9 @@
 
     <!-- JS TEMPLATES & HIDDEN MODALS -->
     @include('admin_seller.features.microsites.partials._templates')
+    @if($viewMode !== 'gallery')
+        @include('admin_seller.partials._stock-adjust-modal')
+    @endif
 
 </div>
 @endsection
@@ -48,6 +52,7 @@
 <script src="{{ asset('js/microsite-editor/modules/modal-manager.js') }}?v={{ time() }}"></script>
 
 @if($viewMode !== 'gallery')
+<script src="{{ asset('js/admin/stock-adjust-modal.js') }}?v={{ file_exists(public_path('js/admin/stock-adjust-modal.js')) ? filemtime(public_path('js/admin/stock-adjust-modal.js')) : '1.0' }}"></script>
 <!-- Include SortableJS for robust drag and drop -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 <!-- Include Cropper.js for image cropping -->
@@ -72,8 +77,9 @@
     data-route-social-store="{{ route('admin.elements.social.store', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"
     data-route-dp-store="{{ route('admin.elements.digital-product.store', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"
     data-route-dp-upload="{{ route('admin.elements.digital-product.upload-deliverable', [], false) }}"
+    data-route-dp-available="{{ '/' . app()->getLocale() . '/admin/elements/digital-product/available' }}"
     data-route-dp-pin="{{ route('admin.elements.digital-product.pin') }}"
-    data-route-dp-delete="{{ url(app()->getLocale() . '/admin/elements/digital-product') }}"
+    data-route-dp-delete="{{ '/' . app()->getLocale() . '/admin/elements/digital-product' }}"
     data-route-order-update="{{ route('admin.elements.order.update', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"
     data-route-appearance-update="{{ route('admin.appearance.update', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"
     data-route-design-settings-update="{{ route('admin.appearance.design-settings.update', ['appearance_id' => isset($appearance) ? $appearance->id : '']) }}"

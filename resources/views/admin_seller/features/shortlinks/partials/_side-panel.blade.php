@@ -113,6 +113,13 @@
                         <a href="#" id="panel-url" target="_blank" class="panel-link-text"></a>
                     </div>
                 </div>
+
+                <div class="sl-panel-danger-zone">
+                    <button type="button" id="panel-btn-delete" class="sl-panel-delete-btn">
+                        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                        <span>{{ __('shortlink.delete_link') }}</span>
+                    </button>
+                </div>
             </div>
             
             <a href="#" id="panel-url" class="hidden-link"></a>

@@ -60,6 +60,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::put('/elements/social/{id}', [SocialMediaElementController::class, 'update'])->name('elements.social.update');
     Route::delete('/elements/social/{id}', [SocialMediaElementController::class, 'destroy'])->name('elements.social.destroy');
 
+    Route::get('/elements/digital-product/available', [DigitalProductElementController::class, 'availableProducts'])->name('elements.digital-product.available');
     Route::post('/elements/digital-product/pin', [DigitalProductElementController::class, 'pinExisting'])->name('elements.digital-product.pin');
     Route::post('/elements/digital-product/upload-deliverable', [DigitalProductElementController::class, 'uploadDeliverable'])->name('elements.digital-product.upload-deliverable');
     Route::post('/elements/digital-product', [DigitalProductElementController::class, 'store'])->name('elements.digital-product.store');
@@ -103,6 +104,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::get('/orders/{id}', [OrderController::class, 'getOrderDetail'])->name('orders.detail');
 
     // Digital Products Seller CRUD
+    Route::post('/digital-products/{id}/adjust-stock', [AdminDigitalProductController::class, 'adjustStock'])->name('digital-products.adjust-stock');
     Route::resource('digital-products', AdminDigitalProductController::class);
 
     // Digital product payment flow (initiated from admin context)
@@ -116,6 +118,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::get('/', [AdminShortlinkController::class, 'index'])->name('index');
         Route::post('/', [AdminShortlinkController::class, 'store'])->name('store');
         Route::put('/{shortlink}', [AdminShortlinkController::class, 'update'])->name('update');
+        Route::delete('/{shortlink}', [AdminShortlinkController::class, 'destroy'])->name('destroy');
         Route::get('/{shortlink}/analytics', [AdminShortlinkController::class, 'analytics'])->name('analytics');
         Route::get('/{shortlink}/analytics/chart', [AdminShortlinkController::class, 'analyticsChart'])->name('analytics.chart');
     });

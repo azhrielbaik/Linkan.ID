@@ -8,6 +8,7 @@ use App\Events\SellerNotificationEvent;
 use App\Jobs\SendDigitalProductEmailJob;
 use App\Mail\SendDigitalProductMail;
 use App\Models\DigitalProduct;
+use App\Models\ProductStockLog;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -153,7 +154,7 @@ class CheckoutService
                 $product = DigitalProduct::whereKey($data['product_id'])->lockForUpdate()->first();
                 if ($product) {
                     $wasOutOfStock = $product->isOutOfStock();
-                    $product->decrementStock((int) $data['qty']);
+                    $this->decrementStockAndLog($product, (int) $data['qty'], (string) $data['order_id']);
                     $this->notifyIfStockExhausted($product, $wasOutOfStock);
                     SendDigitalProductEmailJob::dispatch($product, $transaction)->afterCommit();
                 }
@@ -166,6 +167,29 @@ class CheckoutService
     protected function fetchMidtransStatus(string $orderId): object
     {
         return \Midtrans\Transaction::status($orderId);
+    }
+
+    private function decrementStockAndLog(DigitalProduct $product, int $qty, string $orderId): void
+    {
+        if (! $product->hasStockLimit() || $qty <= 0) {
+            return;
+        }
+
+        $beforeQty = max(0, (int) ($product->quantity ?? 0));
+        $product->decrementStock($qty);
+        $afterQty = max(0, (int) ($product->quantity ?? 0));
+
+        ProductStockLog::create([
+            'product_id' => $product->id,
+            'actor_id' => null,
+            'type' => ProductStockLog::TYPE_SALE,
+            'delta' => -($beforeQty - $afterQty),
+            'before_qty' => $beforeQty,
+            'after_qty' => $afterQty,
+            'reason' => 'Pembelian selesai',
+            'reference_id' => $orderId,
+            'created_at' => now(),
+        ]);
     }
 
     private function notifyIfStockExhausted(DigitalProduct $product, bool $wasOutOfStock): void
@@ -283,7 +307,7 @@ class CheckoutService
                 $product = DigitalProduct::whereKey($trx->product_id)->lockForUpdate()->first();
                 if ($product) {
                     $wasOutOfStock = $product->isOutOfStock();
-                    $product->decrementStock((int) $trx->qty);
+                    $this->decrementStockAndLog($product, (int) $trx->qty, (string) $orderId);
                     $this->notifyIfStockExhausted($product, $wasOutOfStock);
                 }
 

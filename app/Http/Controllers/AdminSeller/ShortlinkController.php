@@ -65,6 +65,23 @@ class ShortlinkController extends Controller
         return back()->with('success', 'Shortlink berhasil diperbarui.');
     }
 
+    public function destroy(Request $request, Shortlink $shortlink)
+    {
+        $shortlink = $this->ownedShortlink($request, $shortlink);
+        $user = $request->user();
+
+        $this->shortlinkService->deleteShortlink($user, $shortlink);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Shortlink berhasil dihapus.',
+            ]);
+        }
+
+        return back()->with('success', 'Shortlink berhasil dihapus.');
+    }
+
     public function analytics(Request $request, Shortlink $shortlink)
     {
         $shortlink = $this->ownedShortlink($request, $shortlink);

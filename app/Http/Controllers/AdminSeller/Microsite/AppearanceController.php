@@ -85,6 +85,7 @@ class AppearanceController extends Controller
 
         $appearance->blocks_order = $request->blocks_order;
         $appearance->save();
+        $appearance->syncDigitalProductsFromOrder($appearance->getBlocksOrderArray());
 
         return response()->json(['success' => true]);
     }

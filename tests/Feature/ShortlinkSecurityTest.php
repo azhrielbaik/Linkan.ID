@@ -130,13 +130,146 @@ class ShortlinkSecurityTest extends TestCase
             'password' => Hash::make('correct-password'),
         ]);
 
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 4; $i++) {
             $response = $this->post('/id/p/brute-target', ['password' => 'guess-'.$i]);
             $response->assertStatus(302);
+            $response->assertSessionHasErrors('password');
         }
 
-        $this->post('/id/p/brute-target', ['password' => 'guess-final'])
+        // 5th failed attempt triggers progressive lockout (60s)
+        $lockoutResponse = $this->post('/id/p/brute-target', ['password' => 'guess-final']);
+        $lockoutResponse->assertStatus(429);
+        $lockoutResponse->assertHeader('Retry-After', '60');
+        $lockoutResponse->assertSee('lockoutNotice', false);
+
+        // Even the correct password is blocked while locked out
+        $blockedValid = $this->post('/id/p/brute-target', ['password' => 'correct-password']);
+        $blockedValid->assertStatus(429);
+        $this->assertNotEmpty($blockedValid->headers->get('Retry-After'));
+
+        // Reloading the form continues showing the active lockout countdown
+        $formResponse = $this->get('/id/p/brute-target');
+        $formResponse->assertOk();
+        $formResponse->assertSee('lockoutTimer', false);
+    }
+
+    public function test_progressive_lockout_escalates_on_repeated_strikes(): void
+    {
+        $user = User::factory()->create();
+        Shortlink::create([
+            'user_id' => $user->id,
+            'slug' => 'escalate-target',
+            'destination' => 'https://example.com',
+            'password' => Hash::make('secret'),
+        ]);
+
+        $expectedDurations = [60, 300, 900];
+
+        foreach ($expectedDurations as $strikeIndex => $expectedSeconds) {
+            $response = null;
+            for ($i = 0; $i < 5; $i++) {
+                $response = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.10'])
+                    ->post('/id/p/escalate-target', ['password' => 'wrong-'.$strikeIndex.'-'.$i]);
+            }
+
+            $response->assertStatus(429);
+            $this->assertGreaterThanOrEqual($expectedSeconds - 2, (int) $response->headers->get('Retry-After'));
+            $this->assertLessThanOrEqual($expectedSeconds, (int) $response->headers->get('Retry-After'));
+
+            $this->travel($expectedSeconds + 2)->seconds();
+        }
+    }
+
+    public function test_distributed_brute_force_triggers_global_shortlink_cooldown(): void
+    {
+        $user = User::factory()->create();
+        Shortlink::create([
+            'user_id' => $user->id,
+            'slug' => 'distributed-target',
+            'destination' => 'https://example.com',
+            'password' => Hash::make('correct-password'),
+        ]);
+
+        // 10 distinct IPs each make 3 wrong guesses = 30 total (below per-IP limit of 5)
+        $lastResponse = null;
+        for ($ip = 1; $ip <= 10; $ip++) {
+            for ($attempt = 1; $attempt <= 3; $attempt++) {
+                $lastResponse = $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$ip}"])
+                    ->post('/id/p/distributed-target', ['password' => "bot-{$ip}-{$attempt}"]);
+            }
+        }
+
+        $lastResponse->assertStatus(429);
+        $lastResponse->assertHeader('Retry-After', '300');
+
+        // A brand-new IP is also blocked during the global cooldown
+        $freshIpResponse = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.250'])
+            ->post('/id/p/distributed-target', ['password' => 'correct-password']);
+        $freshIpResponse->assertStatus(429);
+    }
+
+    public function test_user_token_lockout_persists_even_when_ip_changes(): void
+    {
+        $owner = User::factory()->create();
+        $attacker = User::factory()->create();
+        Shortlink::create([
+            'user_id' => $owner->id,
+            'slug' => 'token-lock-target',
+            'destination' => 'https://example.com',
+            'password' => Hash::make('correct-password'),
+        ]);
+
+        $response = null;
+        for ($i = 1; $i <= 5; $i++) {
+            $response = $this->actingAs($attacker)
+                ->withServerVariables(['REMOTE_ADDR' => "192.0.2.{$i}"])
+                ->post('/id/p/token-lock-target', ['password' => 'wrong-'.$i]);
+        }
+
+        $response->assertStatus(429);
+        $response->assertHeader('Retry-After', '60');
+
+        // Same authenticated user token switching to a 6th IP is still locked out
+        $this->actingAs($attacker)
+            ->withServerVariables(['REMOTE_ADDR' => '192.0.2.200'])
+            ->post('/id/p/token-lock-target', ['password' => 'correct-password'])
             ->assertStatus(429);
+    }
+
+    public function test_rotating_user_tokens_on_same_ip_still_triggers_ip_lockout(): void
+    {
+        $owner = User::factory()->create();
+        Shortlink::create([
+            'user_id' => $owner->id,
+            'slug' => 'cookie-rotation-target',
+            'destination' => 'https://example.com',
+            'password' => Hash::make('correct-password'),
+        ]);
+
+        $response = null;
+        for ($i = 1; $i <= 10; $i++) {
+            $response = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.77'])
+                ->withCookie('linkan_visitor', 'rotated-token-'.$i)
+                ->post('/id/p/cookie-rotation-target', ['password' => 'wrong-'.$i]);
+        }
+
+        $response->assertStatus(429);
+        $response->assertHeader('Retry-After', '60');
+    }
+
+    public function test_password_form_sets_visitor_token_cookie_for_guests(): void
+    {
+        $owner = User::factory()->create();
+        Shortlink::create([
+            'user_id' => $owner->id,
+            'slug' => 'guest-cookie-target',
+            'destination' => 'https://example.com',
+            'password' => Hash::make('secret'),
+        ]);
+
+        $this->get('/id/p/guest-cookie-target')
+            ->assertOk()
+            ->assertCookie('linkan_visitor');
     }
 
     public function test_password_verification_rejects_array_and_oversized_input(): void
@@ -254,6 +387,11 @@ class ShortlinkSecurityTest extends TestCase
 
         $this->actingAs($otherUser)->get('/id/admin/shortlinks/'.$shortlink->id.'/analytics/chart')
             ->assertStatus(404);
+
+        $this->actingAs($otherUser)->delete('/id/admin/shortlinks/'.$shortlink->id)
+            ->assertStatus(404);
+
+        $this->assertDatabaseHas('shortlinks', ['id' => $shortlink->id]);
     }
 
     public function test_protected_and_expired_responses_prevent_http_caching(): void
@@ -298,4 +436,3 @@ class ShortlinkSecurityTest extends TestCase
         $response->assertSee(e($payload), false);
     }
 }
-

@@ -75,6 +75,10 @@
         .btn-submit:hover {
             background: #e07b33;
         }
+        .btn-submit:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
         .error-message {
             color: #dc2626;
             background: #fee2e2;
@@ -99,10 +103,14 @@
             <i class="fas fa-lock"></i>
         </div>
         <h1>{{ __('shortlink.locked_link') }}</h1>
-        <p>{!! __('shortlink.locked_desc', ['url' => '<strong>Linkan.id/' . $shortlink->slug . '</strong>']) !!}</p>
+        <p>{!! __('shortlink.locked_desc', ['url' => '<strong>Linkan.id/' . e($shortlink->slug) . '</strong>']) !!}</p>
 
-        @if($errors->has('password'))
-            <div class="error-message">
+        @if(!empty($lockoutSeconds) && $lockoutSeconds > 0)
+            <div class="error-message" id="lockoutNotice" role="alert">
+                <i class="fas fa-shield-alt"></i> Terlalu banyak percobaan. Coba lagi dalam <strong id="lockoutTimer">{{ $lockoutSeconds }}</strong> detik.
+            </div>
+        @elseif($errors->has('password'))
+            <div class="error-message" role="alert">
                 <i class="fas fa-exclamation-circle"></i> {{ $errors->first('password') }}
             </div>
         @endif
@@ -111,13 +119,37 @@
             @csrf
             <div class="form-group">
                 <label for="password">{{ __('shortlink.password') }}</label>
-                <input type="password" name="password" id="password" required placeholder="{{ __('shortlink.enter_password') }}">
+                <input type="password" name="password" id="password" maxlength="128" required placeholder="{{ __('shortlink.enter_password') }}" @disabled(!empty($lockoutSeconds) && $lockoutSeconds > 0)>
             </div>
-            <button type="submit" class="btn-submit">{{ __('shortlink.open_link') }} <i class="fas fa-arrow-right" style="margin-left: 6px;"></i></button>
+            <button type="submit" class="btn-submit" id="submitPasswordBtn" @disabled(!empty($lockoutSeconds) && $lockoutSeconds > 0)>{{ __('shortlink.open_link') }} <i class="fas fa-arrow-right" style="margin-left: 6px;"></i></button>
         </form>
 
         <div class="footer-logo">Linkan.id</div>
     </div>
+
+    @if(!empty($lockoutSeconds) && $lockoutSeconds > 0)
+    <script>
+        (function () {
+            const timerEl = document.getElementById('lockoutTimer');
+            const noticeEl = document.getElementById('lockoutNotice');
+            const inputEl = document.getElementById('password');
+            const btnEl = document.getElementById('submitPasswordBtn');
+            let remaining = parseInt(timerEl ? timerEl.textContent : '0', 10);
+
+            const interval = setInterval(function () {
+                remaining -= 1;
+                if (remaining <= 0) {
+                    clearInterval(interval);
+                    if (noticeEl) noticeEl.remove();
+                    if (inputEl) inputEl.disabled = false;
+                    if (btnEl) btnEl.disabled = false;
+                    return;
+                }
+                if (timerEl) timerEl.textContent = String(remaining);
+            }, 1000);
+        })();
+    </script>
+    @endif
 
 </body>
 </html>

@@ -11,6 +11,7 @@ use App\Models\TextElement;
 use App\Models\User;
 use App\Models\VideoElement;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\ImageManager;
@@ -78,6 +79,11 @@ class AppearanceService
             ->where('is_active', 1)
             ->get()
             ->keyBy('id');
+
+        $pivotVisibility = DB::table('appearance_product')
+            ->where('appearance_id', $appearance->id)
+            ->pluck('is_visible', 'digital_product_id')
+            ->all();
 
         $sortedBlocks = [];
 
@@ -153,7 +159,8 @@ class AppearanceService
             } elseif (str_starts_with($blockId, 'digitalproduct_')) {
                 $elId = str_replace('digitalproduct_', '', $blockId);
                 $digitalProduct = $products->get($elId);
-                if ($digitalProduct && ($digitalProduct->is_active ?? true)) {
+                $isLocallyVisible = ! array_key_exists((int) $elId, $pivotVisibility) || (bool) $pivotVisibility[(int) $elId];
+                if ($digitalProduct && ($digitalProduct->is_active ?? true) && $isLocallyVisible) {
                     $mediaFiles = is_string($digitalProduct->media_files) ? json_decode($digitalProduct->media_files, true) : ($digitalProduct->media_files ?? []);
                     $media = [];
                     foreach ($mediaFiles as $file) {

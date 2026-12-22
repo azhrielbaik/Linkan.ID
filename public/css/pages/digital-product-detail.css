@@ -640,3 +640,124 @@ html.dark .review-comment-body {
 html.dark .review-empty-state {
     color: #64748b;
 }
+
+/* Stock Logs Tab */
+.stock-logs-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+.stock-logs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 680px;
+}
+
+.stock-logs-table th {
+    text-align: left;
+    padding: 12px 14px;
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 600;
+    font-size: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.stock-logs-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+    vertical-align: middle;
+}
+
+.stock-logs-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.stock-log-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.stock-log-badge.is-increment {
+    background: #f0fdf4;
+    color: #16a34a;
+}
+
+.stock-log-badge.is-decrement {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.stock-log-badge.is-set {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.stock-log-badge.is-sale {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.stock-log-delta {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.stock-log-delta.is-increment { color: #16a34a; }
+.stock-log-delta.is-decrement { color: #dc2626; }
+.stock-log-delta.is-set { color: #2563eb; }
+.stock-log-delta.is-sale { color: #ea580c; }
+
+.stock-log-time,
+.stock-log-qty {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.stock-log-ref {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.stock-logs-pagination {
+    margin-top: 16px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+html.dark .stock-logs-table-wrap {
+    border-color: #334155;
+}
+
+html.dark .stock-logs-table th {
+    background: #0f172a;
+    color: #94a3b8;
+    border-bottom-color: #334155;
+}
+
+html.dark .stock-logs-table td {
+    color: #e2e8f0;
+    border-bottom-color: #334155;
+}
+
+html.dark .stock-log-ref {
+    background: #0f172a;
+    color: #94a3b8;
+}

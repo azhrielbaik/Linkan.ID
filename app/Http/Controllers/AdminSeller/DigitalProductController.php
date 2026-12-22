@@ -3,10 +3,18 @@
 namespace App\Http\Controllers\AdminSeller;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AdjustDigitalProductStockRequest;
 use App\Http\Requests\StoreDigitalProductRequest;
 use App\Http\Requests\UpdateDigitalProductRequest;
+use App\Models\Appearance;
+use App\Models\DigitalProduct;
 use App\Services\AdminSeller\DigitalProductService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class DigitalProductController extends Controller
 {
@@ -17,28 +25,38 @@ class DigitalProductController extends Controller
         $this->digitalProductService = $digitalProductService;
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $user = Auth::user();
 
-        $products = \App\Models\DigitalProduct::where('user_id', $user->id)
-            ->orderBy('created_at', 'desc')
-            ->get();
+        $productsQuery = DigitalProduct::where('user_id', $user->id)
+            ->withCount('appearances')
+            ->withAvg(['reviews as avg_rating' => fn ($query) => $query->where('is_visible', true)], 'rating')
+            ->withCount(['reviews as reviews_count' => fn ($query) => $query->where('is_visible', true)])
+            ->orderBy('created_at', 'desc');
 
-        $totalSales = (float) \Illuminate\Support\Facades\DB::table('transactions')
+        if ($request->query('filter') === 'unattached') {
+            $productsQuery->doesntHave('appearances');
+        }
+
+        $products = $productsQuery->get();
+
+        $micrositeCounts = $products->pluck('appearances_count', 'id')->all();
+
+        $totalSales = (float) DB::table('transactions')
             ->join('digital_products', 'transactions.product_id', '=', 'digital_products.id')
             ->where('digital_products.user_id', $user->id)
             ->where('transactions.status', 'success')
             ->sum('transactions.total_price');
 
-        $totalOrders = \Illuminate\Support\Facades\DB::table('transactions')
+        $totalOrders = DB::table('transactions')
             ->join('digital_products', 'transactions.product_id', '=', 'digital_products.id')
             ->where('digital_products.user_id', $user->id)
             ->where('transactions.status', 'success')
             ->count();
 
         return view('admin_seller.features.digital-products.index', compact(
-            'products', 'totalSales', 'totalOrders'
+            'products', 'totalSales', 'totalOrders', 'micrositeCounts'
         ));
     }
 
@@ -68,9 +86,19 @@ class DigitalProductController extends Controller
         ]);
 
         $data['price'] = $request->price_raw;
-        $data['sale_price'] = $request->filled('sale_price_raw') ? $request->sale_price_raw : null;
-        $data['has_quantity_limit'] = $request->has('has_quantity_limit');
-        $data['quantity'] = $request->has('has_quantity_limit') ? $request->quantity : null;
+        $data = array_merge($data, $this->extractPricingAndScheduleData($request));
+        if ($request->has('sale_price_raw')) {
+            $data['sale_price'] = $request->filled('sale_price_raw') ? $request->sale_price_raw : null;
+        }
+        if ($request->has('has_quantity_limit')) {
+            $hasLimit = $request->boolean('has_quantity_limit');
+            $data['has_quantity_limit'] = $hasLimit;
+            if (! $hasLimit) {
+                $data['quantity'] = null;
+            } elseif ($request->filled('quantity')) {
+                $data['quantity'] = (int) $request->input('quantity');
+            }
+        }
 
         $photos = $request->file('photos') ?? $request->file('image');
 
@@ -166,6 +194,29 @@ class DigitalProductController extends Controller
             ];
         }
 
+        $linkedMicrosites = $product->appearances()
+            ->select('appearances.id', 'appearances.title', 'appearances.name', 'appearances.alias')
+            ->get()
+            ->map(function (Appearance $appearance) {
+                $label = trim(strip_tags((string) ($appearance->title ?: $appearance->name ?: $appearance->alias)));
+
+                return [
+                    'id' => $appearance->id,
+                    'label' => $label,
+                    'alias' => $appearance->alias,
+                    'is_visible' => (bool) ($appearance->pivot->is_visible ?? true),
+                    'edit_url' => route('admin.microsites.index', ['mode' => 'edit', 'id' => $appearance->id]),
+                ];
+            })
+            ->all();
+
+        $stockLogs = $product->stockLogs()
+            ->with('actor:id,name')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(15, ['*'], 'stock_page')
+            ->withQueryString();
+
         return view('admin_seller.features.digital-products.show', compact(
             'product',
             'user',
@@ -176,7 +227,9 @@ class DigitalProductController extends Controller
             'mainImage',
             'currentPrice',
             'originalPrice',
-            'ratingDistribution'
+            'ratingDistribution',
+            'linkedMicrosites',
+            'stockLogs'
         ));
     }
 
@@ -190,9 +243,19 @@ class DigitalProductController extends Controller
         ]);
 
         $data['price'] = $request->price_raw;
-        $data['sale_price'] = $request->filled('sale_price_raw') ? $request->sale_price_raw : null;
-        $data['has_quantity_limit'] = $request->has('has_quantity_limit');
-        $data['quantity'] = $request->has('has_quantity_limit') ? $request->quantity : null;
+        $data = array_merge($data, $this->extractPricingAndScheduleData($request));
+        if ($request->has('sale_price_raw')) {
+            $data['sale_price'] = $request->filled('sale_price_raw') ? $request->sale_price_raw : null;
+        }
+        if ($request->has('has_quantity_limit')) {
+            $hasLimit = $request->boolean('has_quantity_limit');
+            $data['has_quantity_limit'] = $hasLimit;
+            if (! $hasLimit) {
+                $data['quantity'] = null;
+            } elseif ($request->filled('quantity')) {
+                $data['quantity'] = (int) $request->input('quantity');
+            }
+        }
 
         $photos = $request->file('photos') ?? $request->file('image');
 
@@ -217,10 +280,72 @@ class DigitalProductController extends Controller
         $key = 'digitalproduct_'.$product->id;
         foreach ($appearances as $appearance) {
             $appearance->removeBlock($key);
+            $appearance->detachDigitalProductPivot($product->id);
         }
 
         $msg = $this->digitalProductService->deleteProduct($product);
 
         return redirect()->back()->with('success', $msg);
+    }
+
+    public function adjustStock(AdjustDigitalProductStockRequest $request, $id): JsonResponse
+    {
+        try {
+            $result = $this->digitalProductService->adjustStockStandalone(
+                (int) $id,
+                (int) Auth::id(),
+                $request->validated()
+            );
+
+            return response()->json($result);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => collect($e->errors())->flatten()->first() ?? 'Data stok tidak valid.',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+    }
+
+    /**
+     * Extract optional pricing type (Fixed/PWYW) and schedule fields only when present in the request.
+     *
+     * @return array<string, mixed>
+     */
+    private function extractPricingAndScheduleData($request): array
+    {
+        $extra = [];
+
+        if ($request->has('pricing_type')) {
+            $pricingType = $request->input('pricing_type') === 'pwyw' ? 'pwyw' : 'fixed';
+            $extra['pricing_type'] = $pricingType;
+            if ($pricingType === 'pwyw') {
+                if ($request->has('price_min_raw') || $request->has('price_min')) {
+                    $extra['price_min'] = $request->input('price_min_raw', $request->input('price_min'));
+                }
+                if ($request->has('price_max_raw') || $request->has('price_max')) {
+                    $rawMax = $request->input('price_max_raw', $request->input('price_max'));
+                    $extra['price_max'] = ($rawMax === '' || $rawMax === null) ? null : $rawMax;
+                }
+            }
+        }
+
+        if ($request->has('is_scheduled')) {
+            $isScheduled = $request->boolean('is_scheduled');
+            $extra['is_scheduled'] = $isScheduled;
+            if (! $isScheduled) {
+                $extra['start_time'] = null;
+                $extra['end_time'] = null;
+            } else {
+                if ($request->has('start_time')) {
+                    $extra['start_time'] = $request->filled('start_time') ? Carbon::parse($request->input('start_time')) : null;
+                }
+                if ($request->has('end_time')) {
+                    $extra['end_time'] = $request->filled('end_time') ? Carbon::parse($request->input('end_time')) : null;
+                }
+            }
+        }
+
+        return $extra;
     }
 }

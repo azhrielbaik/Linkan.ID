@@ -355,4 +355,26 @@ class ShortlinkService
             return $shortlink;
         });
     }
+
+    public function deleteShortlink(User $user, Shortlink $shortlink): void
+    {
+        DB::transaction(function () use ($shortlink, $user) {
+            $shortlinkId = $shortlink->id;
+            $slug = $shortlink->slug;
+            $destination = $shortlink->destination;
+
+            $shortlink->delete();
+
+            ActivityLogger::log(
+                'delete_shortlink',
+                'Seller '.($user->name ?? 'Seller')." menghapus shortlink: '{$slug}'",
+                [
+                    'shortlink_id' => $shortlinkId,
+                    'slug' => $slug,
+                    'destination' => $destination,
+                ],
+                $user->id ?? null
+            );
+        });
+    }
 }
