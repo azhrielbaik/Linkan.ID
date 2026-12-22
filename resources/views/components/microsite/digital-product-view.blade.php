@@ -1,4 +1,4 @@
-@props(['product', 'media' => [], 'isPreview' => false])
+@props(['product', 'media' => [], 'isPreview' => false, 'micrositeAlias' => null])
 
 @php
     // Penjadwalan Waktu (Scheduling Logic)
@@ -187,8 +187,9 @@
                 } elseif ($isPreview) {
                     $ctaOnclick = "event.preventDefault(); alert('Ini adalah mode preview, fungsi checkout dinonaktifkan.');";
                 } else {
-                    $productId = $product['id'] ?? 0;
-                    $ctaOnclick = "event.preventDefault(); processDpCheckout('{$uniqueId}', {$productId});";
+                    $productId = (int) ($product['id'] ?? 0);
+                    $aliasParam = e(json_encode($micrositeAlias ?: ''));
+                    $ctaOnclick = "event.preventDefault(); processDpCheckout('{$uniqueId}', {$productId}, {$aliasParam});";
                 }
             @endphp
 
@@ -247,7 +248,7 @@ function closeDpModal(id) {
 }
 
 if (typeof window.processDpCheckout === 'undefined') {
-    window.processDpCheckout = function(uniqueId, productId) {
+    window.processDpCheckout = function(uniqueId, productId, micrositeAlias = '') {
         if (!productId || productId == 0) {
             alert('Produk tidak valid.');
             return;
@@ -265,6 +266,9 @@ if (typeof window.processDpCheckout === 'undefined') {
         if (price !== null) {
             bodyData.price = price;
         }
+        if (micrositeAlias) {
+            bodyData.from = micrositeAlias;
+        }
         
         fetch('{{ route("cart.updateQty") }}', {
             method: 'POST',
@@ -277,7 +281,10 @@ if (typeof window.processDpCheckout === 'undefined') {
         .then(async response => {
             const data = await response.json().catch(() => ({}));
             if (response.ok && data.status === 'success') {
-                const checkoutUrl = '{{ route("checkout", ["id" => ":id"]) }}'.replace(':id', productId);
+                const baseCheckoutUrl = '{{ route("checkout", ["id" => ":id"]) }}'.replace(':id', productId);
+                const checkoutUrl = micrositeAlias
+                    ? `${baseCheckoutUrl}?from=${encodeURIComponent(micrositeAlias)}`
+                    : baseCheckoutUrl;
                 window.location.href = checkoutUrl;
             } else {
                 alert(data.message || 'Gagal memproses pesanan.');

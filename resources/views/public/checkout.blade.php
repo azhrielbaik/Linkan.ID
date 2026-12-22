@@ -152,6 +152,16 @@
 <script>
     let paymentSelected = false;
     let transactionResult = null;
+    const successBaseUrl = @json(route('checkout.success', ['id' => $product->id]));
+    const sourceMicrosite = @json($sourceMicrosite ?? null);
+
+    function buildSuccessUrl(orderId) {
+        const params = new URLSearchParams({ order_id: orderId });
+        if (sourceMicrosite) {
+            params.set('from', sourceMicrosite);
+        }
+        return `${successBaseUrl}?${params.toString()}`;
+    }
 
     const selectMethodBtn = document.getElementById('select-method');
     if (selectMethodBtn) {
@@ -200,25 +210,14 @@
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    if (data.redirect) {
-                        Swal.fire({
-                            title: 'Produk Terkirim!',
-                            text: 'Produk digital telah dikirim ke email Anda. Silahkan cek inbox atau spam folder.',
-                            icon: 'success',
-                            confirmButtonText: 'Lanjut'
-                        }).then(() => {
-                            window.location.href = '{{ route("checkout.success", ["id" => $product->id]) }}?order_id=' + transactionData.order_id;
-                        });
-                    } else {
-                        Swal.fire({
-                            title: 'Produk Terkirim!',
-                            text: 'Produk digital telah dikirim ke email Anda. Silahkan cek inbox atau spam folder.',
-                            icon: 'success',
-                            confirmButtonText: 'Lanjut'
-                        }).then(() => {
-                            window.location.href = '{{ route("checkout.success", ["id" => $product->id]) }}?order_id=' + transactionData.order_id;
-                        });
-                    }
+                    Swal.fire({
+                        title: 'Produk Terkirim!',
+                        text: 'Produk digital telah dikirim ke email Anda. Silahkan cek inbox atau spam folder.',
+                        icon: 'success',
+                        confirmButtonText: 'Lanjut'
+                    }).then(() => {
+                        window.location.href = buildSuccessUrl(transactionData.order_id);
+                    });
                 } else {
                     Swal.fire('Error', data.message, 'error');
                 }
@@ -280,7 +279,7 @@
                     });
                     paymentSelected = true;
                     transactionResult = result;
-                    window.location.href = '{{ route("checkout.success", ["id" => $product->id]) }}?order_id={{ $orderId }}';
+                    window.location.href = buildSuccessUrl('{{ $orderId }}');
                 },
                 onPending: function(result) {
                     Swal.fire({

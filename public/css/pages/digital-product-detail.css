@@ -761,3 +761,95 @@ html.dark .stock-log-ref {
     background: #0f172a;
     color: #94a3b8;
 }
+
+/* Detail Actions & Linked Microsites */
+.product-detail-admin .action-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.btn-adjust-stock-outline {
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #fed7aa;
+    cursor: pointer;
+}
+
+.linked-microsites-card {
+    margin-top: 18px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.linked-microsites-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+}
+
+.linked-microsites-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.linked-microsite-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.linked-microsite-pill-icon {
+    color: #f97316;
+    font-size: 11px;
+}
+
+.linked-microsite-hidden-tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #64748b;
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 999px;
+}
+
+.linked-microsites-empty {
+    margin: 0;
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+html.dark .linked-microsites-card {
+    background: #0f172a;
+    border-color: #334155;
+}
+
+html.dark .linked-microsites-title,
+html.dark .linked-microsites-empty {
+    color: #94a3b8;
+}
+
+html.dark .linked-microsite-pill {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+
+html.dark .linked-microsite-hidden-tag {
+    background: #334155;
+    color: #cbd5e1;
+}
