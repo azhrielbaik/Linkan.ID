@@ -23,6 +23,8 @@
              data-updated="{{ $link->updated_at->format('d M Y, H:i') }}"
              data-slug="{{ $link->slug }}"
              data-has-password="{{ $link->hasPassword() ? '1' : '0' }}"
+             data-password-recoverable="{{ $link->getPlaintextPassword() !== null ? '1' : '0' }}"
+             data-password="{{ $link->getPlaintextPassword() ?? '' }}"
              data-expires="{{ $link->expires_at ? $link->expires_at->format('Y-m-d\TH:i') : '' }}"
         >
             <!-- Mobile Link Icon -->

@@ -8,6 +8,20 @@ function toggleSection(mode) {
     if(editSec) editSec.style.display = (mode === 'edit') ? 'block' : 'none';
     if(pwdSec) pwdSec.style.display = (mode === 'password') ? 'block' : 'none';
     if(expSec) expSec.style.display = (mode === 'expires') ? 'block' : 'none';
+
+    const submittedFlag = document.getElementById('panel-password-submitted');
+    const pwdInput = document.getElementById('panel-input-password');
+    if (submittedFlag) {
+        if (mode === 'password') {
+            const isLegacyUnrecoverable = pwdInput
+                && pwdInput.dataset.hasPassword === '1'
+                && pwdInput.dataset.passwordRecoverable === '0'
+                && pwdInput.value === '';
+            submittedFlag.value = isLegacyUnrecoverable ? '0' : '1';
+        } else {
+            submittedFlag.value = '0';
+        }
+    }
 }
 
 function copyToClipboard() {
@@ -146,21 +160,41 @@ if (!window.shortlinkEventDelegationSet) {
         if (panelInputTitle) panelInputTitle.value = card.dataset.title;
 
         const hasPassword = card.dataset.hasPassword === '1';
+        const isPasswordRecoverable = card.dataset.passwordRecoverable === '1';
+        const storedPassword = card.dataset.password || '';
 
         const panelInputPassword = document.getElementById('panel-input-password');
-        if (panelInputPassword) panelInputPassword.value = '';
+        if (panelInputPassword) {
+            panelInputPassword.value = (hasPassword && isPasswordRecoverable) ? storedPassword : '';
+            panelInputPassword.type = 'password';
+            panelInputPassword.dataset.hasPassword = hasPassword ? '1' : '0';
+            panelInputPassword.dataset.passwordRecoverable = isPasswordRecoverable ? '1' : '0';
+            panelInputPassword.placeholder = (hasPassword && !isPasswordRecoverable)
+                ? 'Kata sandi   lama tersimpan (masukkan baru)'
+                : 'Masukkan kata sandi baru';
+        }
 
-        const removePasswordCheckbox = document.getElementById('panel-remove-password');
-        if (removePasswordCheckbox) removePasswordCheckbox.checked = false;
+        const submittedFlag = document.getElementById('panel-password-submitted');
+        if (submittedFlag) submittedFlag.value = '0';
 
-        const removePasswordWrap = document.getElementById('panel-remove-password-wrap');
-        if (removePasswordWrap) removePasswordWrap.style.display = hasPassword ? 'block' : 'none';
+        const togglePwdBtn = document.querySelector('.panel-btn-toggle-password[data-toggle-password="panel-input-password"]');
+        if (togglePwdBtn) {
+            togglePwdBtn.setAttribute('aria-pressed', 'false');
+            togglePwdBtn.setAttribute('aria-label', 'Tampilkan kata sandi');
+            togglePwdBtn.setAttribute('title', 'Tampilkan kata sandi');
+            const toggleIcon = togglePwdBtn.querySelector('i');
+            if (toggleIcon) toggleIcon.className = 'fas fa-eye';
+        }
 
         const passwordHint = document.getElementById('panel-password-hint');
         if (passwordHint) {
-            passwordHint.innerText = hasPassword
-                ? 'Kata sandi sedang aktif. Kosongkan jika tidak ingin mengubah, atau centang hapus di bawah.'
-                : 'Masukkan kata sandi untuk mengunci tautan ini.';
+            if (hasPassword && isPasswordRecoverable) {
+                passwordHint.innerText = 'Klik ikon mata untuk melihat kata sandi. Kosongkan (atau klik Reset) lalu simpan untuk menghapus kunci.';
+            } else if (hasPassword) {
+                passwordHint.innerText = 'Kata sandi lama memakai hash satu arah. Masukkan kata sandi baru agar dapat dilihat kembali, atau klik Reset lalu simpan untuk menghapusnya.';
+            } else {
+                passwordHint.innerText = 'Masukkan kata sandi untuk mengunci tautan ini.';
+            }
         }
 
         const panelInputExpires = document.getElementById('panel-input-expires');
@@ -540,7 +574,7 @@ document.addEventListener("turbo:load", function() {
                 });
             }
 
-            history.pushState(null, '', url);
+    history.pushState(null, '', url);
         })
         .catch(err => {
             console.error('Ajax search failed:', err);
@@ -548,3 +582,138 @@ document.addEventListener("turbo:load", function() {
         });
     }
 });
+
+(function initSlugNoSpaceGuard() {
+    if (window.__shortlinkSlugNoSpaceBound) return;
+    window.__shortlinkSlugNoSpaceBound = true;
+
+    const SLUG_SELECTOR = '[data-no-space="true"], #slug, #panel-input-slug';
+
+    function getSlugTarget(event) {
+        return event.target && event.target.matches && event.target.matches(SLUG_SELECTOR)
+            ? event.target
+            : null;
+    }
+
+    function stripWhitespacePreservingCaret(input) {
+        const original = input.value;
+        if (!/\s/.test(original)) return;
+
+        const caretPos = input.selectionStart ?? original.length;
+        const removedBeforeCaret = (original.slice(0, caretPos).match(/\s/g) || []).length;
+        input.value = original.replace(/\s+/g, '');
+
+        const nextCaret = Math.max(0, caretPos - removedBeforeCaret);
+        if (typeof input.setSelectionRange === 'function') {
+            input.setSelectionRange(nextCaret, nextCaret);
+        }
+    }
+
+    function insertSanitizedText(input, rawText) {
+        const sanitized = (rawText || '').replace(/\s+/g, '');
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+
+        input.value = input.value.slice(0, start) + sanitized + input.value.slice(end);
+        const nextCaret = start + sanitized.length;
+        if (typeof input.setSelectionRange === 'function') {
+            input.setSelectionRange(nextCaret, nextCaret);
+        }
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (!getSlugTarget(event)) return;
+        if (event.key === ' ' || event.code === 'Space' || event.key === 'Spacebar') {
+            event.preventDefault();
+        }
+    });
+
+    document.addEventListener('beforeinput', function (event) {
+        if (!getSlugTarget(event)) return;
+        if (event.data && /^\s+$/.test(event.data)) {
+            event.preventDefault();
+        }
+    });
+
+    document.addEventListener('paste', function (event) {
+        const input = getSlugTarget(event);
+        if (!input) return;
+
+        const pasted = event.clipboardData ? event.clipboardData.getData('text') : '';
+        if (/\s/.test(pasted)) {
+            event.preventDefault();
+            insertSanitizedText(input, pasted);
+        }
+    });
+
+    document.addEventListener('drop', function (event) {
+        const input = getSlugTarget(event);
+        if (!input) return;
+
+        const dropped = event.dataTransfer ? event.dataTransfer.getData('text') : '';
+        if (/\s/.test(dropped)) {
+            event.preventDefault();
+            input.focus();
+            insertSanitizedText(input, dropped);
+        }
+    });
+
+    document.addEventListener('input', function (event) {
+        const input = getSlugTarget(event);
+        if (input) stripWhitespacePreservingCaret(input);
+    });
+
+    document.addEventListener('compositionend', function (event) {
+        const input = getSlugTarget(event);
+        if (input) stripWhitespacePreservingCaret(input);
+    });
+})();
+
+(function initPanelResetButtons() {
+    if (window.__shortlinkFieldResetBound) return;
+    window.__shortlinkFieldResetBound = true;
+
+    document.addEventListener('click', function (event) {
+        const resetBtn = event.target.closest('.panel-btn-reset[data-reset-target]');
+        if (resetBtn) {
+            event.preventDefault();
+            const target = document.getElementById(resetBtn.dataset.resetTarget);
+            if (!target) return;
+
+            target.value = '';
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            target.dispatchEvent(new Event('change', { bubbles: true }));
+
+            if (target.id === 'panel-input-password') {
+                const submittedFlag = document.getElementById('panel-password-submitted');
+                if (submittedFlag) submittedFlag.value = '1';
+                const passwordHint = document.getElementById('panel-password-hint');
+                if (passwordHint) {
+                    passwordHint.innerText = 'Kata sandi akan dihapus saat Anda menekan Simpan Perubahan.';
+                }
+            }
+
+            target.focus();
+            return;
+        }
+
+        const toggleBtn = event.target.closest('.panel-btn-toggle-password[data-toggle-password]');
+        if (!toggleBtn) return;
+
+        event.preventDefault();
+        const input = document.getElementById(toggleBtn.dataset.togglePassword);
+        if (!input) return;
+
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        toggleBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        toggleBtn.setAttribute('aria-label', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        toggleBtn.setAttribute('title', isHidden ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+
+        const icon = toggleBtn.querySelector('i');
+        if (icon) {
+            icon.className = isHidden ? 'fas fa-eye-slash' : 'fas fa-eye';
+        }
+    });
+})();

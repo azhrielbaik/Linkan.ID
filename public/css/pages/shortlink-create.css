@@ -1791,6 +1791,83 @@ html.dark .dashboard-wrapper {
     margin-bottom: 8px;
 }
 
+.panel-form-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.panel-form-label-row .panel-form-label {
+    margin-bottom: 0;
+}
+
+.panel-btn-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border: 1px solid var(--sl-border);
+    border-radius: 6px;
+    background: var(--sl-bg-input);
+    color: var(--sl-text-secondary, #64748b);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.panel-btn-reset:hover {
+    border-color: var(--sl-brand);
+    color: var(--sl-brand);
+    background: var(--sl-brand-soft, rgba(237, 132, 44, 0.08));
+}
+
+.panel-btn-reset:focus-visible {
+    outline: 2px solid var(--sl-brand);
+    outline-offset: 2px;
+}
+
+.panel-password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.panel-password-input {
+    padding-right: 44px;
+}
+
+.panel-btn-toggle-password {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--sl-text-secondary, #64748b);
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.panel-btn-toggle-password:hover {
+    color: var(--sl-brand);
+    background: var(--sl-brand-soft, rgba(237, 132, 44, 0.08));
+}
+
+.panel-btn-toggle-password:focus-visible {
+    outline: 2px solid var(--sl-brand);
+    outline-offset: 1px;
+}
+
 .panel-form-input {
     width: 100%;
     padding: 12px;

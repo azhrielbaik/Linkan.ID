@@ -13,7 +13,7 @@ class ShortlinkSecurityTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_password_is_hashed_hidden_from_serialization_and_never_leaked_in_html(): void
+    public function test_password_is_encrypted_hidden_from_serialization_and_only_visible_to_owner(): void
     {
         $user = User::factory()->create();
         $shortlink = Shortlink::create([
@@ -27,21 +27,30 @@ class ShortlinkSecurityTest extends TestCase
             'title' => 'Tautan Rahasia',
             'slug' => 'rahasia-link',
             'password' => 'SuperSecret!2026',
+            'password_section_submitted' => '1',
         ])->assertRedirect();
 
         $shortlink->refresh();
         $this->assertNotSame('SuperSecret!2026', $shortlink->password);
-        $this->assertTrue(Hash::check('SuperSecret!2026', $shortlink->password));
+        $this->assertTrue($shortlink->isPasswordEncrypted());
+        $this->assertSame('SuperSecret!2026', $shortlink->getPlaintextPassword());
+        $this->assertTrue($shortlink->matchesPassword('SuperSecret!2026'));
+        $this->assertFalse($shortlink->matchesPassword('WrongPassword'));
         $this->assertArrayNotHasKey('password', $shortlink->toArray());
 
         $indexResponse = $this->actingAs($user)->get('/id/admin/shortlinks');
         $indexResponse->assertOk();
-        $indexResponse->assertDontSee('SuperSecret!2026', false);
-        $indexResponse->assertDontSee('data-password=', false);
         $indexResponse->assertSee('data-has-password="1"', false);
+        $indexResponse->assertSee('data-password-recoverable="1"', false);
+        $indexResponse->assertSee('data-password="SuperSecret!2026"', false);
+        $indexResponse->assertDontSee('Hapus kunci kata sandi saat ini', false);
+
+        $publicResponse = $this->get(route('shortlink.password.form', ['locale' => 'id', 'slug' => 'rahasia-link']));
+        $publicResponse->assertOk();
+        $publicResponse->assertDontSee('SuperSecret!2026', false);
     }
 
-    public function test_blank_password_keeps_existing_and_remove_flag_clears_it(): void
+    public function test_blank_password_outside_password_tab_keeps_existing_and_submitting_empty_in_password_tab_clears_it(): void
     {
         $user = User::factory()->create();
         $shortlink = Shortlink::create([
@@ -58,16 +67,19 @@ class ShortlinkSecurityTest extends TestCase
             'title' => 'Diubah',
             'slug' => 'keep-pwd',
             'password' => '',
+            'password_section_submitted' => '0',
         ])->assertRedirect();
 
         $shortlink->refresh();
         $this->assertSame('Diubah', $shortlink->title);
         $this->assertSame($originalHash, $shortlink->password);
+        $this->assertTrue($shortlink->matchesPassword('TetapSama123'));
 
         $this->actingAs($user)->put(route('admin.shortlinks.update', $shortlink), [
             'title' => 'Diubah',
             'slug' => 'keep-pwd',
-            'remove_password' => '1',
+            'password' => '',
+            'password_section_submitted' => '1',
         ])->assertRedirect();
 
         $shortlink->refresh();
@@ -99,7 +111,7 @@ class ShortlinkSecurityTest extends TestCase
             ->assertRedirect(route('shortlink.password.form', ['locale' => 'id', 'slug' => 'rotate-pwd']));
     }
 
-    public function test_legacy_plaintext_password_verifies_and_upgrades_to_hash(): void
+    public function test_legacy_plaintext_password_verifies_and_upgrades_to_encrypted(): void
     {
         $user = User::factory()->create();
         $shortlink = Shortlink::create([
@@ -117,7 +129,8 @@ class ShortlinkSecurityTest extends TestCase
 
         $shortlink->refresh();
         $this->assertNotSame('legacy123', $shortlink->password);
-        $this->assertTrue(Hash::check('legacy123', $shortlink->password));
+        $this->assertTrue($shortlink->isPasswordEncrypted());
+        $this->assertSame('legacy123', $shortlink->getPlaintextPassword());
     }
 
     public function test_password_verification_is_rate_limited(): void

@@ -75,6 +75,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     // Account
     Route::get('/account', [AccountController::class, 'edit'])->name('account');
     Route::post('/account', [AccountController::class, 'update'])->name('account.update');
+    Route::post('/account/password/verify', [AccountController::class, 'verifyCurrentPassword'])
+        ->middleware('throttle:10,1')
+        ->name('account.password.verify');
     Route::post('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
     Route::post('/account/notifications', [AccountController::class, 'updateNotifications'])->name('account.notifications');
     Route::post('/account/email/request-otp', [AccountController::class, 'requestEmailChangeOtp'])->name('account.email.request-otp');

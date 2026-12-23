@@ -7,9 +7,11 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\AdminSeller\AccountService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AccountController extends Controller
 {
@@ -111,6 +113,27 @@ class AccountController extends Controller
         }
 
         return redirect()->route('admin.settings')->with('success', 'Informasi profil berhasil diperbarui.');
+    }
+
+    public function verifyCurrentPassword(Request $request): JsonResponse
+    {
+        $request->validate([
+            'current_password' => 'required|string',
+        ], [
+            'current_password.required' => 'Password saat ini wajib diisi.',
+        ]);
+
+        if (! Hash::check($request->current_password, Auth::user()->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Password saat ini tidak sesuai.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Password saat ini terverifikasi.',
+        ]);
     }
 
     public function updatePassword(Request $request)

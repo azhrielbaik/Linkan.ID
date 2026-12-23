@@ -6,7 +6,7 @@ use App\Models\Appearance;
 use App\Models\Shortlink;
 use App\Services\ShortlinkService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -123,9 +123,9 @@ class PublicShortlinkController extends Controller
         ]);
 
         if ($shortlink->matchesPassword($validated['password'])) {
-            if (! $shortlink->isPasswordHashed()) {
+            if (! $shortlink->isPasswordHashed() && ! $shortlink->isPasswordEncrypted()) {
                 $shortlink->forceFill([
-                    'password' => Hash::make($validated['password']),
+                    'password' => Crypt::encryptString($validated['password']),
                 ])->save();
             }
 
