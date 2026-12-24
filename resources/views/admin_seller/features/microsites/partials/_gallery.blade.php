@@ -62,8 +62,8 @@
                             <h3 class="microsite-name">{!! $appearance->title ?? $appearance->name !!}</h3>
                         </div>
 
-                        <a href="{{ url('/' . $appearance->alias) }}" target="_blank" class="url-pill">
-                            <i class="fas fa-globe"></i> linkan.id/{{ $appearance->alias }}
+                        <a href="{{ url('/' . $appearance->alias) }}" target="_blank" class="url-pill" title="linkan.id/{{ $appearance->alias }}">
+                            <i class="fas fa-globe"></i> <span class="url-pill-text">linkan.id/{{ $appearance->alias }}</span>
                         </a>
 
                         <div class="card-stats-tags mt-3">

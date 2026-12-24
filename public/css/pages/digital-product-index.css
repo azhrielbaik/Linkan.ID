@@ -505,3 +505,150 @@ html.dark .store-empty-state {
     color: #94a3b8;
 }
 
+/* ------------------------------------------------------------
+   Custom Delete Confirmation Modal (matches Microsite Editor)
+   ------------------------------------------------------------ */
+.custom-confirm-modal-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(4px);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+.custom-confirm-modal-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+.custom-confirm-modal-box {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    width: 90%;
+    max-width: 400px;
+    border-radius: 10px;
+    padding: 32px 24px;
+    text-align: center;
+    position: relative;
+    box-sizing: border-box;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+    transform: scale(0.95);
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+}
+
+.custom-confirm-modal-overlay.active .custom-confirm-modal-box {
+    transform: scale(1);
+}
+
+.custom-confirm-close-btn {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: none;
+    border: none;
+    color: #9ca3af;
+    font-size: 20px;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    padding: 4px;
+}
+
+.custom-confirm-close-btn:hover {
+    color: #374151;
+}
+
+.custom-confirm-icon-wrapper {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #6b7280;
+    font-size: 38px;
+    margin-bottom: 20px;
+}
+
+.custom-confirm-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: #374151;
+    margin: 0 0 24px 0;
+    line-height: 1.5;
+}
+
+.custom-confirm-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}
+
+.btn-custom-confirm-cancel {
+    padding: 10px 20px;
+    border: 1px solid #e5e7eb;
+    background: #ffffff;
+    color: #374151;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-custom-confirm-cancel:hover {
+    background: #f9fafb;
+}
+
+.btn-custom-confirm-submit {
+    padding: 10px 20px;
+    border: none;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.btn-custom-confirm-submit:hover {
+    background: #b91c1c;
+}
+
+html.dark .custom-confirm-modal-box {
+    background: #1c212e;
+    border-color: #2a3241;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .custom-confirm-close-btn {
+    color: #64748b;
+}
+
+html.dark .custom-confirm-close-btn:hover {
+    color: #e2e8f0;
+}
+
+html.dark .custom-confirm-icon-wrapper {
+    color: #94a3b8;
+}
+
+html.dark .custom-confirm-title {
+    color: #e2e8f0;
+}
+
+html.dark .btn-custom-confirm-cancel {
+    background: #1c212e;
+    border-color: #334155;
+    color: #e2e8f0;
+}
+
+html.dark .btn-custom-confirm-cancel:hover {
+    background: #252d3d;
+}
+

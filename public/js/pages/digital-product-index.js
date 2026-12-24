@@ -2,6 +2,74 @@
     'use strict';
 
     let currentStoreFilter = 'all';
+    let pendingDeleteForm = null;
+
+    function openStoreDeleteModal(form) {
+        const modal = document.getElementById('storeDeleteConfirmModal');
+        const titleEl = document.getElementById('storeDeleteConfirmTitle');
+        if (!modal || !titleEl) {
+            return;
+        }
+
+        const productTitle = (form.dataset.productTitle || '').trim();
+        titleEl.textContent = productTitle
+            ? `Apakah Anda yakin ingin menghapus produk "${productTitle}"?`
+            : 'Apakah Anda yakin ingin menghapus produk ini?';
+
+        pendingDeleteForm = form;
+        modal.classList.add('active');
+    }
+
+    function closeStoreDeleteModal() {
+        const modal = document.getElementById('storeDeleteConfirmModal');
+        if (modal) {
+            modal.classList.remove('active');
+        }
+        pendingDeleteForm = null;
+    }
+
+    function bindStoreDeleteModalEvents() {
+        if (window.__storeDeleteModalBound) return;
+        window.__storeDeleteModalBound = true;
+
+        document.addEventListener('click', event => {
+            const deleteBtn = event.target.closest('.js-delete-store-product');
+            if (deleteBtn) {
+                const form = deleteBtn.closest('form[data-delete-product-form]');
+                if (form) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openStoreDeleteModal(form);
+                }
+                return;
+            }
+
+            if (event.target.closest('.js-close-store-delete-modal')) {
+                closeStoreDeleteModal();
+                return;
+            }
+
+            if (event.target.closest('.js-confirm-store-delete-modal')) {
+                const formToSubmit = pendingDeleteForm;
+                closeStoreDeleteModal();
+                if (formToSubmit) {
+                    formToSubmit.submit();
+                }
+                return;
+            }
+
+            const modal = document.getElementById('storeDeleteConfirmModal');
+            if (modal && event.target === modal) {
+                closeStoreDeleteModal();
+            }
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape') {
+                closeStoreDeleteModal();
+            }
+        });
+    }
 
     function getSearchQuery() {
         return (document.getElementById('storeSearchInput')?.value || '').toLowerCase().trim();
@@ -35,6 +103,8 @@
     }
 
     function bindStoreIndexEvents() {
+        bindStoreDeleteModalEvents();
+
         const searchInput = document.getElementById('storeSearchInput');
         if (searchInput && !searchInput.dataset.storeBound) {
             searchInput.dataset.storeBound = 'true';

@@ -208,26 +208,76 @@ class MicrositePortfolioTemplateTest extends TestCase
             ->assertDontSee('onsubmit="return confirm', false);
     }
 
-    public function test_non_template_purposes_do_not_create_dummy_elements(): void
+    public function test_mobile_url_bar_truncates_long_alias_while_desktop_keeps_full_alias(): void
     {
-        foreach (['lainnya'] as $purpose) {
-            $alias = 'np'.$purpose;
-            $alias = substr($alias, 0, 12);
+        $longAppearance = Appearance::create([
+            'user_id' => $this->seller->id,
+            'title' => 'Domain Panjang',
+            'name' => 'Darsono',
+            'alias' => 'darsonopro12',
+            'blocks_order' => 'profile',
+        ]);
 
-            $this->actingAs($this->seller)->post(route('admin.microsites.store'), [
-                'title' => 'Microsite '.$purpose,
-                'alias' => $alias,
-                'purpose' => $purpose,
-            ])->assertRedirect();
+        $this->actingAs($this->seller)
+            ->get(route('admin.microsites.index', ['mode' => 'edit', 'id' => $longAppearance->id]))
+            ->assertOk()
+            ->assertSee('css/pages/microsite/_phone-preview.css?v=', false)
+            ->assertSee('css/pages/microsite/_responsive.css?v=', false)
+            ->assertSee('title="linkan.id/darsonopro12"', false)
+            ->assertSee('domain-username-full">darsonopro12</span>', false)
+            ->assertSee('domain-username-mobile">darsonopr<span class="domain-ellipsis-fade"', false);
 
-            $appearance = Appearance::where('alias', $alias)->firstOrFail();
+        $shortAppearance = Appearance::create([
+            'user_id' => $this->seller->id,
+            'title' => 'Domain Pendek',
+            'name' => 'Darsono',
+            'alias' => 'darsono',
+            'blocks_order' => 'profile',
+        ]);
 
-            $this->assertSame(['profile'], $appearance->getBlocksOrderArray());
-            $this->assertNull($appearance->banner);
-            $this->assertNull($appearance->profile_image);
-            $this->assertSame(0, TextElement::where('appearance_id', $appearance->id)->count());
-            $this->assertSame(0, DividerElement::where('appearance_id', $appearance->id)->count());
-            $this->assertSame(0, SocialMediaElement::where('appearance_id', $appearance->id)->count());
-        }
+        $this->actingAs($this->seller)
+            ->get(route('admin.microsites.index', ['mode' => 'edit', 'id' => $shortAppearance->id]))
+            ->assertOk()
+            ->assertSee('title="linkan.id/darsono"', false)
+            ->assertSee('domain-username-full">darsono</span>', false)
+            ->assertDontSee('class="domain-ellipsis-fade"', false);
+    }
+
+    public function test_other_purpose_adds_profile_defaults_only_without_content_elements(): void
+    {
+        $this->actingAs($this->seller)->post(route('admin.microsites.store'), [
+            'title' => 'Microsite lainnya',
+            'alias' => 'nplainnya',
+            'purpose' => 'lainnya',
+            'bio' => '',
+        ])->assertRedirect();
+
+        $appearance = Appearance::where('alias', 'nplainnya')->firstOrFail();
+
+        $this->assertSame(['profile'], $appearance->getBlocksOrderArray());
+        $this->assertSame('#B45309', $appearance->theme_color);
+        $this->assertSame('color', $appearance->background_type);
+        $this->assertSame('#F8FAFC', $appearance->background_color);
+        $this->assertSame('Nama Profil Anda', $appearance->name);
+        $this->assertNotEmpty($appearance->bio);
+        $this->assertNotEmpty($appearance->banner);
+        $this->assertNotEmpty($appearance->profile_image);
+        Storage::disk('public')->assertExists($appearance->banner);
+        Storage::disk('public')->assertExists($appearance->profile_image);
+        $this->assertSame(0, TextElement::where('appearance_id', $appearance->id)->count());
+        $this->assertSame(0, DividerElement::where('appearance_id', $appearance->id)->count());
+        $this->assertSame(0, SocialMediaElement::where('appearance_id', $appearance->id)->count());
+
+        $this->actingAs($this->seller)->post(route('admin.microsites.store'), [
+            'title' => 'Lainnya Bio Khusus',
+            'alias' => 'lainbio',
+            'purpose' => 'lainnya',
+            'bio' => 'Bio kustom user sendiri.',
+        ])->assertRedirect();
+
+        $custom = Appearance::where('alias', 'lainbio')->firstOrFail();
+        $this->assertSame('Bio kustom user sendiri.', $custom->bio);
+        $this->assertNotSame($appearance->banner, $custom->banner);
+        $this->assertNotSame($appearance->profile_image, $custom->profile_image);
     }
 }

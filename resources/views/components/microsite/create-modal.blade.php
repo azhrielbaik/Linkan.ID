@@ -82,8 +82,8 @@
                         <!-- Card 3: Affiliate -->
                         <div class="image-style-option-card" onclick="selectPurposeCard('affiliate', this)">
                             <div class="option-thumb-box">
-                                <div class="option-mobile-icon-badge wizard-card-affiliate-bg">
-                                    <i class="fas fa-link wizard-card-affiliate-icon"></i>
+                                <div class="option-mobile-icon-badge">
+                                    <i class="fas fa-link"></i>
                                 </div>
                                 <div class="thumb-ui-mockup affiliate-mockup">
                                     <div class="mock-link-pill">
@@ -91,7 +91,7 @@
                                         <span>affiliate.link</span>
                                     </div>
                                     <div class="mock-link-pill sub">
-                                        <i class="fas fa-share-alt wizard-card-affiliate-icon-sm-blue"></i>
+                                        <i class="fas fa-share-alt wizard-card-affiliate-icon-sm"></i>
                                         <span>ref=linkan</span>
                                     </div>
                                 </div>

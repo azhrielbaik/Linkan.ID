@@ -1,15 +1,9 @@
 /* ==========================================================================
-   Linkan.ID — Microsite Builder Main Stylesheet
-   Architecture: Modular Component-Based CSS
+   Linkan.ID — Microsite Builder Utility Stylesheet
+   Modular CSS files are loaded directly with per-file cache-busting links
+   in resources/views/admin_seller/features/microsites/index.blade.php
+   so browsers (including Firefox Android) never serve stale @import caches.
    ========================================================================== */
-
-@import './microsite/_variables.css';
-@import './microsite/_gallery.css';
-@import './microsite/_editor-layout.css';
-@import './microsite/_editor-blocks.css';
-@import './microsite/_editor-settings.css';
-@import './microsite/_phone-preview.css';
-@import './microsite/_responsive.css';
 
 /* ==========================================================================
    Global Helper & Utility Classes

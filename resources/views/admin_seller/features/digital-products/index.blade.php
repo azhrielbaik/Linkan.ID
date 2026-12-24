@@ -66,6 +66,7 @@
 </div>
 
 @include('admin_seller.partials._stock-adjust-modal')
+@include('admin_seller.partials._delete-confirm-modal')
 @endsection
 
 @push('scripts')

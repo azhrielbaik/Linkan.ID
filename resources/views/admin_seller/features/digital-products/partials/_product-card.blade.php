@@ -25,10 +25,11 @@
     <form action="{{ route('admin.digital-products.destroy', $product->id) }}"
           method="POST"
           class="store-card-delete-form"
-          onsubmit="return confirm('Apakah Anda yakin ingin menghapus produk ini?');">
+          data-delete-product-form
+          data-product-title="{{ $product->title }}">
         @csrf
         @method('DELETE')
-        <button type="submit" class="btn-delete-float" title="Hapus Produk" aria-label="Hapus Produk">
+        <button type="button" class="btn-delete-float js-delete-store-product" title="Hapus Produk" aria-label="Hapus Produk">
             <i class="fas fa-trash" aria-hidden="true"></i>
         </button>
     </form>

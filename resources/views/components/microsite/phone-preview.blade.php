@@ -421,6 +421,12 @@
                         </div>
                     </div>
 
+                    @php
+                        $previewAlias = (string) ($appearance->alias ?? Auth::user()->username);
+                        $previewDisplayDomain = 'linkan.id/' . $previewAlias;
+                        $isPreviewAliasTruncated = mb_strlen($previewAlias) > 9;
+                        $previewShortAlias = $isPreviewAliasTruncated ? mb_substr($previewAlias, 0, 9) : $previewAlias;
+                    @endphp
                     <!-- SLEEK REDESIGNED VERTICAL BROWSER URL PILL (RIGHT SIDE OF PHONE) -->
                     <div class="preview-url-browser-bar">
                         <!-- TOP: HTTPS GREEN LOCK BADGE -->
@@ -429,8 +435,8 @@
                         </div>
 
                         <!-- CENTER: ELEGANT VERTICAL DOMAIN PATH -->
-                        <div class="vertical-domain-path">
-                            <span class="domain-prefix">linkan.id/</span><span class="domain-username">{{ $appearance->alias ?? Auth::user()->username }}</span>
+                        <div class="vertical-domain-path" title="{{ $previewDisplayDomain }}">
+                            <span class="domain-prefix">linkan.id/</span><span class="domain-username domain-username-full">{{ $previewAlias }}</span><span class="domain-username domain-username-mobile">{{ $previewShortAlias }}@if($isPreviewAliasTruncated)<span class="domain-ellipsis-fade" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>@endif</span>
                         </div>
 
                         <!-- BOTTOM: VERTICAL ACTION BUTTON STACK -->
