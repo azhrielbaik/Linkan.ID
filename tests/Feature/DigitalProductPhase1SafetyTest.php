@@ -145,7 +145,8 @@ class DigitalProductPhase1SafetyTest extends TestCase
 
         $this->assertStringContainsString('min:0', $storeRules['quantity']);
         $this->assertStringContainsString('min:0', $updateRules['quantity']);
-        $this->assertStringContainsString('pdf,doc,docx,jpg,jpeg,png,zip,rar', $storeRules['platform_file']);
+        $storePlatformFileRules = implode('|', array_filter($storeRules['platform_file'], 'is_string'));
+        $this->assertStringContainsString('pdf,doc,docx,jpg,jpeg,png,zip,rar', $storePlatformFileRules);
         $this->assertStringContainsString('pdf,doc,docx,jpg,jpeg,png,zip,rar', $updateRules['platform_file']);
 
         $validator = Validator::make(['quantity' => 0], ['quantity' => $updateRules['quantity']]);
@@ -243,5 +244,44 @@ class DigitalProductPhase1SafetyTest extends TestCase
         $response->assertSee('Perubahan detail &amp; harga berlaku untuk Toko dan semua microsite yang menampilkan produk ini.', false);
         $response->assertSee('Otomatis tersimpan di Toko &amp; langsung dipasang ke microsite ini', false);
     }
-}
 
+    public function test_store_accepts_pre_uploaded_deliverable_path_and_rejects_traversal(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('digital_products/ebook-demo.pdf', 'pdf-bytes');
+
+        $response = $this->actingAs($this->seller)
+            ->postJson(route('admin.digital-products.store'), [
+                'title' => 'Ebook Preupload',
+                'description' => 'Deskripsi valid',
+                'platform_type' => 'upload',
+                'uploaded_deliverable_path' => 'digital_products/ebook-demo.pdf',
+                'price_raw' => 25000,
+                'button_text' => 'Beli Sekarang',
+            ]);
+
+        $response->assertOk()->assertJson([
+            'success' => true,
+            'redirect' => route('admin.digital-products.index'),
+        ]);
+
+        $this->assertDatabaseHas('digital_products', [
+            'user_id' => $this->seller->id,
+            'title' => 'Ebook Preupload',
+            'platform_type' => 'upload',
+            'platform_file' => 'digital_products/ebook-demo.pdf',
+        ]);
+
+        $this->actingAs($this->seller)
+            ->postJson(route('admin.digital-products.store'), [
+                'title' => 'Ebook Traversal',
+                'description' => 'Bad path',
+                'platform_type' => 'upload',
+                'uploaded_deliverable_path' => 'digital_products/../.env',
+                'price_raw' => 25000,
+                'button_text' => 'Beli Sekarang',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('uploaded_deliverable_path');
+    }
+}

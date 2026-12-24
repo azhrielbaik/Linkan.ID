@@ -227,6 +227,32 @@ class AccountController extends Controller
         );
     }
 
+    public function requestAccountVerificationOtp()
+    {
+        $user = Auth::user();
+        $this->accountService->requestAccountVerificationOtp($user);
+
+        return redirect()->route('admin.account')
+            ->with('account_verify_otp_sent', true)
+            ->with('success', "Kode verifikasi 6 digit telah dikirim ke {$user->email}. Kode berlaku selama 10 menit.");
+    }
+
+    public function verifyAccountVerificationOtp(Request $request)
+    {
+        $request->validate([
+            'account_verify_otp' => 'required|string|size:6|regex:/^[0-9]{6}$/',
+        ], [
+            'account_verify_otp.required' => 'Kode verifikasi wajib diisi.',
+            'account_verify_otp.size' => 'Kode verifikasi harus terdiri dari 6 digit.',
+            'account_verify_otp.regex' => 'Kode verifikasi hanya boleh berisi angka.',
+        ]);
+
+        $this->accountService->verifyAccountVerificationOtp(Auth::user(), $request->input('account_verify_otp'));
+
+        return redirect()->route('admin.account')
+            ->with('success', 'Akun berhasil diverifikasi! Sekarang Anda dapat login menggunakan Google.');
+    }
+
     public function disconnectGoogle()
     {
         $user = Auth::user();

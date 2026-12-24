@@ -1381,3 +1381,346 @@ html.dark .dashboard-digital-product-page .product-form-alert.alert-warning {
 html.dark .dashboard-digital-product-page .currency-input-readonly {
     color: #94a3b8;
 }
+
+/* --- Deliverable File Upload Picker & Progress Card (Matched to Microsite Wizard) --- */
+.dashboard-digital-product-page .dp-deliverable-upload-section {
+    margin-bottom: 8px;
+}
+
+.dashboard-digital-product-page .dp-file-picker-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    margin-bottom: 12px;
+}
+
+.dashboard-digital-product-page .dp-file-picker-box:hover {
+    border-color: #F97316;
+    background: #fff7ed;
+}
+
+.dashboard-digital-product-page .dp-file-picker-box:focus-within {
+    border-color: #F97316;
+    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14);
+}
+
+.dashboard-digital-product-page .dp-file-picker-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: #fff1e6;
+    color: #ea580c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.dashboard-digital-product-page .dp-file-picker-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.dashboard-digital-product-page .dp-file-picker-title {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 2px;
+}
+
+.dashboard-digital-product-page .dp-file-picker-hint {
+    display: block;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.dashboard-digital-product-page .dp-file-picker-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #fed7aa;
+    background: #ffffff;
+    color: #ea580c;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dashboard-digital-product-page .dp-file-picker-box:hover .dp-file-picker-cta {
+    background: #F97316;
+    border-color: #F97316;
+    color: #ffffff;
+}
+
+.dashboard-digital-product-page .file-upload-progress-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+    padding: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    margin-bottom: 16px;
+}
+
+.dashboard-digital-product-page .file-progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.dashboard-digital-product-page .file-info-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+.dashboard-digital-product-page .file-icon-wrapper {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #ea580c;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.dashboard-digital-product-page .file-icon-wrapper.success {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #059669;
+}
+
+.dashboard-digital-product-page .file-icon-wrapper.error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+}
+
+.dashboard-digital-product-page .file-text-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.dashboard-digital-product-page .file-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dashboard-digital-product-page .file-meta {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.dashboard-digital-product-page .file-actions-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.dashboard-digital-product-page .file-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #c2410c;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.dashboard-digital-product-page .file-status-badge.success {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #047857;
+}
+
+.dashboard-digital-product-page .file-status-badge.error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+
+.dashboard-digital-product-page .badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #F97316;
+    animation: dpPulseDot 1.2s ease-in-out infinite;
+}
+
+.dashboard-digital-product-page .badge-dot.success {
+    background: #10b981;
+    animation: none;
+}
+
+.dashboard-digital-product-page .badge-dot.error {
+    background: #ef4444;
+    animation: none;
+}
+
+@keyframes dpPulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.dashboard-digital-product-page .btn-remove-file {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.dashboard-digital-product-page .btn-remove-file:hover {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+}
+
+.dashboard-digital-product-page .btn-remove-file:focus-visible {
+    outline: 2px solid #F97316;
+    outline-offset: 1px;
+}
+
+.dashboard-digital-product-page .file-progress-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dashboard-digital-product-page .file-progress-track {
+    flex: 1;
+    height: 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    overflow: hidden;
+}
+
+.dashboard-digital-product-page .file-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #F97316 0%, #fb923c 100%);
+    transition: width 0.2s ease, background 0.25s ease;
+}
+
+.dashboard-digital-product-page .file-progress-fill.success {
+    background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+}
+
+.dashboard-digital-product-page .file-progress-fill.error {
+    background: linear-gradient(90deg, #ef4444 0%, #f87171 100%);
+}
+
+.dashboard-digital-product-page .file-progress-percent {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    min-width: 36px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+    .dashboard-digital-product-page .dp-file-picker-box {
+        flex-wrap: wrap;
+    }
+
+    .dashboard-digital-product-page .dp-file-picker-cta {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .dashboard-digital-product-page .file-progress-header {
+        flex-wrap: wrap;
+    }
+
+    .dashboard-digital-product-page .file-actions-group {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+
+html.dark .dashboard-digital-product-page .dp-file-picker-box {
+    background: #141824;
+    border-color: #334155;
+}
+
+html.dark .dashboard-digital-product-page .dp-file-picker-box:hover {
+    background: rgba(249, 115, 22, 0.08);
+    border-color: #F97316;
+}
+
+html.dark .dashboard-digital-product-page .dp-file-picker-icon {
+    background: rgba(249, 115, 22, 0.16);
+}
+
+html.dark .dashboard-digital-product-page .dp-file-picker-title,
+html.dark .dashboard-digital-product-page .file-name,
+html.dark .dashboard-digital-product-page .file-progress-percent {
+    color: #f1f5f9;
+}
+
+html.dark .dashboard-digital-product-page .dp-file-picker-hint,
+html.dark .dashboard-digital-product-page .file-meta {
+    color: #94a3b8;
+}
+
+html.dark .dashboard-digital-product-page .dp-file-picker-cta {
+    background: #1c212e;
+    border-color: rgba(249, 115, 22, 0.4);
+    color: #fdba74;
+}
+
+html.dark .dashboard-digital-product-page .file-upload-progress-card {
+    background: #1c212e;
+    border-color: #2a3241;
+}
+
+html.dark .dashboard-digital-product-page .file-progress-track {
+    background: #0f172a;
+}
+
+html.dark .dashboard-digital-product-page .btn-remove-file {
+    background: #141824;
+    border-color: #334155;
+    color: #94a3b8;
+}

@@ -17,6 +17,7 @@
         'cleanDescription' => $cleanDescription ?? '',
         'hasExistingPlatformFile' => ! empty($hasInitialPlatformFile),
         'indexUrl' => route('admin.digital-products.index'),
+        'uploadDeliverableUrl' => route('admin.elements.digital-product.upload-deliverable', [], false),
         'selectFileText' => __('admin.select_file'),
     ];
 @endphp
@@ -76,8 +77,6 @@
             @include('admin_seller.features.digital-products.partials._step2-pricing')
         </div>
     </form>
-
-    @include('admin_seller.features.digital-products.partials._upload-modal')
 </div>
 
 <script id="product-form-data" type="application/json">@json($productFormData)</script>

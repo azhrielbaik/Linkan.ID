@@ -35,7 +35,7 @@
                             <p class="auth-alert-text">{{ session('warning') }}</p>
                             @if(isset($googleData))
                                 <div style="margin-top: 10px;">
-                                    <a href="{{ route('google.register') }}" style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1e293b; background: #ffffff; padding: 7px 14px; border-radius: 8px; border: 1px solid #cbd5e1; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.06); transition: all 0.2s;">
+                                    <a href="{{ route('google.register') }}" data-turbo="false" style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1e293b; background: #ffffff; padding: 7px 14px; border-radius: 8px; border: 1px solid #cbd5e1; text-decoration: none; box-shadow: 0 1px 2px rgba(0,0,0,0.06); transition: all 0.2s;">
                                         <img src="{{ asset('images/google.png') }}" alt="Google" style="width: 15px; height: 15px;">
                                         Daftar langsung dengan Google
                                     </a>
@@ -147,7 +147,7 @@
 
                 <div class="auth-divider">{{ __('auth.or') }}</div>
 
-                <a href="{{ route('google.register') }}" class="btn-google">
+                <a href="{{ route('google.register') }}" data-turbo="false" class="btn-google">
                     <img src="{{ asset('images/google.png') }}" alt="Google Logo">
                     Daftar dengan Google
                 </a>

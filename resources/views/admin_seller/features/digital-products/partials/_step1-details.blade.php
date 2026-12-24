@@ -43,117 +43,108 @@
         <input type="hidden" name="existing_media" id="existingMediaInput" value="{{ json_encode($existingPhotos) }}">
     </div>
 
+    @php
+        $selectedPlatformType = old('platform_type', isset($product) ? ($product->platform_type ?? 'upload') : 'upload');
+        $isUploadSelected = $selectedPlatformType === 'upload';
+        $platformUrlValue = old(
+            'platform_url',
+            isset($product)
+                ? ($product->platform_url ?: ($product->deliverable_type !== 'upload' ? $product->deliverable_url : ''))
+                : ''
+        );
+    @endphp
     <div class="section-label mt-section">Pilih Platform</div>
     <div class="platform-cards-grid">
-        
-        <label class="platform-card-wrapper {{ (isset($product) && $product->platform_type == 'upload') || !isset($product) ? 'active' : '' }}">
-            <input type="radio" name="platform_type" value="upload" {{ (isset($product) && $product->platform_type == 'upload') || !isset($product) ? 'checked' : '' }}>
+
+        <label class="platform-card-wrapper {{ $isUploadSelected ? 'active' : '' }}">
+            <input type="radio" name="platform_type" value="upload" {{ $isUploadSelected ? 'checked' : '' }}>
             <div class="platform-card">
                 <div class="platform-card-content">
                     <div class="platform-card-header">
-                        <span class="platform-card-title">{{ __('admin.upload') }}</span>
+                        <span class="platform-card-title">Upload Produk</span>
                         <span class="platform-radio-circle"></span>
                     </div>
                     <p class="platform-card-desc">Unggah file langsung dari perangkat Anda secara aman.</p>
-                    <div class="platform-card-footer"><i class="fas fa-file-upload"></i> Maks 50MB</div>
+                    <div class="platform-card-footer"><i class="fas fa-file-upload" aria-hidden="true"></i> Maks 50MB</div>
                 </div>
             </div>
         </label>
 
-        <label class="platform-card-wrapper {{ isset($product) && $product->platform_type == 'dropbox' ? 'active' : '' }}">
-            <input type="radio" name="platform_type" value="dropbox" {{ isset($product) && $product->platform_type == 'dropbox' ? 'checked' : '' }}>
+        <label class="platform-card-wrapper {{ ! $isUploadSelected ? 'active' : '' }}">
+            <input type="radio" name="platform_type" value="other" {{ ! $isUploadSelected ? 'checked' : '' }}>
             <div class="platform-card">
                 <div class="platform-card-content">
                     <div class="platform-card-header">
-                        <span class="platform-card-title">{{ __('admin.dropbox') }}</span>
+                        <span class="platform-card-title">Link</span>
                         <span class="platform-radio-circle"></span>
                     </div>
-                    <p class="platform-card-desc">Tautkan file produk digital dari akun Dropbox Anda.</p>
-                    <div class="platform-card-footer"><i class="fab fa-dropbox"></i> Tautan Eksternal</div>
-                </div>
-            </div>
-        </label>
-
-        <label class="platform-card-wrapper {{ isset($product) && $product->platform_type == 'gdrive' ? 'active' : '' }}">
-            <input type="radio" name="platform_type" value="gdrive" {{ isset($product) && $product->platform_type == 'gdrive' ? 'checked' : '' }}>
-            <div class="platform-card">
-                <div class="platform-card-content">
-                    <div class="platform-card-header">
-                        <span class="platform-card-title">{{ __('admin.gdrive') }}</span>
-                        <span class="platform-radio-circle"></span>
-                    </div>
-                    <p class="platform-card-desc">Gunakan tautan Google Drive untuk membagikan file besar.</p>
-                    <div class="platform-card-footer"><i class="fab fa-google-drive"></i> Tautan Eksternal</div>
-                </div>
-            </div>
-        </label>
-
-        <label class="platform-card-wrapper {{ isset($product) && $product->platform_type == 'other' ? 'active' : '' }}">
-            <input type="radio" name="platform_type" value="other" {{ isset($product) && $product->platform_type == 'other' ? 'checked' : '' }}>
-            <div class="platform-card">
-                <div class="platform-card-content">
-                    <div class="platform-card-header">
-                        <span class="platform-card-title">{{ __('admin.other') }}</span>
-                        <span class="platform-radio-circle"></span>
-                    </div>
-                    <p class="platform-card-desc">Gunakan tautan khusus dari platform lain yang Anda miliki.</p>
-                    <div class="platform-card-footer"><i class="fas fa-link"></i> URL Kustom</div>
+                    <p class="platform-card-desc">Tautkan link akses produk digital dari platform eksternal Anda.</p>
+                    <div class="platform-card-footer"><i class="fas fa-link" aria-hidden="true"></i> Tautan URL</div>
                 </div>
             </div>
         </label>
     </div>
 
-    <div id="url-input-container" class="form-row-box" style="display: {{ isset($product) && $product->platform_type != 'upload' ? 'flex' : 'none' }};">
+    <div id="url-input-container" class="form-row-box" style="display: {{ ! $isUploadSelected ? 'flex' : 'none' }};">
         <span class="row-label">Tautan URL:</span>
-        <input type="text" class="row-input" placeholder="{{ __('admin.enter_url') }}" name="platform_url" value="{{ isset($product) ? $product->platform_url : old('platform_url') }}">
+        <input type="text" class="row-input" placeholder="{{ __('admin.enter_url') }}" name="platform_url" value="{{ $platformUrlValue }}">
     </div>
-    
-    <div id="file-input-container" style="display: {{ (isset($product) && $product->platform_type == 'upload') || !isset($product) ? 'block' : 'none' }};">
-        <div class="form-row-box file-picker-row cursor-pointer" onclick="document.getElementById('platform_file').click()">
-            <span class="row-label file-picker-label">Pilih File Produk:</span>
-            <div class="file-picker-selected">
-                <i class="fas fa-paperclip"></i>
-                <span id="selected-file-name">
-                    @if(isset($product) && ($product->platform_file || $product->deliverable_url))
-                        {{ basename($product->platform_file ?: $product->deliverable_url) }}
-                    @else
-                        {{ __('admin.select_file') }}
-                    @endif
-                </span>
-            </div>
-        </div>
 
-        <!-- Progress Bar Kartu Berkas Produk -->
+    <div id="file-input-container" class="dp-deliverable-upload-section" style="display: {{ $isUploadSelected ? 'block' : 'none' }};">
+        <label class="dp-file-picker-box" for="platform_file">
+            <div class="dp-file-picker-icon" aria-hidden="true">
+                <i class="fas fa-cloud-arrow-up"></i>
+            </div>
+            <div class="dp-file-picker-text">
+                <span class="dp-file-picker-title">Pilih File Produk</span>
+                <span class="dp-file-picker-hint">Format: PDF, DOC, DOCX, JPG, PNG, ZIP, RAR</span>
+            </div>
+            <span class="dp-file-picker-cta">
+                <i class="fas fa-paperclip" aria-hidden="true"></i> Pilih File
+            </span>
+            <input type="file" id="platform_file" name="platform_file" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.zip,.rar" style="display: none;">
+        </label>
+
+        @php
+            $existingFileLabel = ($hasInitialPlatformFile && isset($product))
+                ? basename($product->platform_file ?: $product->deliverable_url)
+                : 'Nama Berkas';
+        @endphp
         <div id="platformFileProgressCard" class="file-upload-progress-card" style="display: {{ $hasInitialPlatformFile ? 'block' : 'none' }};">
             <div class="file-progress-header">
                 <div class="file-info-group">
-                    <div class="file-icon-wrapper {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileIconWrapper">
+                    <div class="file-icon-wrapper {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileIconWrapper" aria-hidden="true">
                         <i class="fas fa-file-alt" id="platformFileIcon"></i>
                     </div>
                     <div class="file-text-details">
-                        <div class="file-name" id="platformFileNameDisplay">
-                            {{ $hasInitialPlatformFile && isset($product) ? basename($product->platform_file ?: $product->deliverable_url) : 'Nama Berkas' }}
+                        <div class="file-name" id="platformFileNameDisplay" title="{{ $existingFileLabel }}">
+                            {{ $existingFileLabel }}
                         </div>
                         <div class="file-meta" id="platformFileSizeDisplay">
                             {{ $hasInitialPlatformFile ? 'File Tersimpan di Server' : '0 KB' }}
                         </div>
                     </div>
                 </div>
-                <div class="file-status-badge {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileStatusBadge">
-                    <span class="badge-dot {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileBadgeDot"></span>
-                    <span id="platformFileStatusText">{{ $hasInitialPlatformFile ? 'Terupload (100%)' : 'Siap Diunggah' }}</span>
+                <div class="file-actions-group">
+                    <div class="file-status-badge {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileStatusBadge">
+                        <span class="badge-dot {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileBadgeDot"></span>
+                        <span id="platformFileStatusText">{{ $hasInitialPlatformFile ? 'Terupload (100%)' : 'Siap Diunggah' }}</span>
+                    </div>
+                    <button type="button" class="btn-remove-file" onclick="removePlatformFile()" aria-label="Hapus Berkas" title="Hapus Berkas">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <button type="button" class="btn-remove-file" onclick="removePlatformFile()" aria-label="Hapus Berkas" title="Hapus Berkas">
-                    <i class="fas fa-times"></i>
-                </button>
             </div>
-            <div class="file-progress-track">
-                <div class="file-progress-fill {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileProgressFill" style="width: {{ $hasInitialPlatformFile ? '100%' : '0%' }};"></div>
+            <div class="file-progress-bar-row">
+                <div class="file-progress-track">
+                    <div class="file-progress-fill {{ $hasInitialPlatformFile ? 'success' : '' }}" id="platformFileProgressFill" style="width: {{ $hasInitialPlatformFile ? '100%' : '0%' }};"></div>
+                </div>
+                <span class="file-progress-percent" id="platformFileProgressPercent">{{ $hasInitialPlatformFile ? '100%' : '0%' }}</span>
             </div>
         </div>
     </div>
-    <input type="file" id="platform_file" name="platform_file" style="display: none;">
     <input type="hidden" name="remove_platform_file" id="removePlatformFileInput" value="0">
+    <input type="hidden" name="uploaded_deliverable_path" id="uploadedDeliverablePathInput" value="">
 
     <div class="action-buttons space-between">
         <a href="{{ route('admin.digital-products.index') }}" class="btn-prev btn-prev-link">

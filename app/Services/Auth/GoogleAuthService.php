@@ -19,25 +19,31 @@ class GoogleAuthService
     {
         session(['google_intent' => $intent]);
 
-        return Socialite::driver('google')->redirect();
+        $redirectUrl = $this->resolveRedirectUrl();
+        if ($redirectUrl !== null) {
+            session(['google_redirect_url' => $redirectUrl]);
+        }
+
+        return $this->driver($redirectUrl)->redirect();
     }
 
     public function handleCallback(): RedirectResponse
     {
         $intent = session()->pull('google_intent', 'login');
+        $redirectUrl = session()->pull('google_redirect_url');
 
         if ($intent === 'connect') {
-            return $this->handleConnect();
+            return $this->handleConnect($redirectUrl);
         }
 
         if ($intent === 'register') {
-            return $this->handleRegister();
+            return $this->handleRegister($redirectUrl);
         }
 
-        return $this->handleLogin();
+        return $this->handleLogin($redirectUrl);
     }
 
-    public function handleConnect(): RedirectResponse
+    public function handleConnect(?string $redirectUrl = null): RedirectResponse
     {
         if (! Auth::check()) {
             return redirect()->route('login')->withErrors([
@@ -49,7 +55,7 @@ class GoogleAuthService
         $currentUser = Auth::user();
 
         try {
-            $googleUser = Socialite::driver('google')->user();
+            $googleUser = $this->driver($redirectUrl)->user();
         } catch (Exception $e) {
             Log::channel('auth')->error('Google Connect OAuth Callback Error: '.$e->getMessage(), [
                 'ip' => request()->ip(),
@@ -131,26 +137,46 @@ class GoogleAuthService
             ->with('success', 'Akun Google berhasil dihubungkan ke akun Anda.');
     }
 
-    public function handleLogin(): RedirectResponse
+    public function handleLogin(?string $redirectUrl = null): RedirectResponse
     {
         try {
-            $googleUser = Socialite::driver('google')->user();
+            $googleUser = $this->driver($redirectUrl)->user();
             $googleId = (string) ($googleUser->getId() ?? $googleUser->id);
             $googleEmail = strtolower(trim((string) ($googleUser->getEmail() ?? $googleUser->email)));
 
-            $user = DB::transaction(function () use ($googleId, $googleEmail) {
+            $result = DB::transaction(function () use ($googleId, $googleEmail) {
                 $user = User::where('google_id', $googleId)->first();
 
                 if (! $user) {
                     $user = User::where('email', $googleEmail)->first();
 
-                    if ($user) {
-                        $user->update([
-                            'google_id' => $googleId,
-                        ]);
-                    } else {
-                        return null;
+                    if (! $user) {
+                        return ['status' => 'not_found', 'user' => null];
                     }
+
+                    if ($user->email_verified_at === null) {
+                        ActivityLogger::log(
+                            'google_login_blocked_unverified',
+                            "Login Google ditolak untuk {$user->email} karena akun belum diverifikasi.",
+                            ['login_type' => 'google_oauth', 'reason' => 'email_not_verified'],
+                            $user->id
+                        );
+
+                        return ['status' => 'unverified', 'user' => $user];
+                    }
+
+                    $user->update([
+                        'google_id' => $googleId,
+                    ]);
+                } elseif ($user->email_verified_at === null) {
+                    ActivityLogger::log(
+                        'google_login_blocked_unverified',
+                        "Login Google ditolak untuk {$user->email} karena akun belum diverifikasi.",
+                        ['login_type' => 'google_oauth', 'reason' => 'email_not_verified'],
+                        $user->id
+                    );
+
+                    return ['status' => 'unverified', 'user' => $user];
                 }
 
                 ActivityLogger::log(
@@ -160,8 +186,23 @@ class GoogleAuthService
                     $user->id
                 );
 
-                return $user;
+                return ['status' => 'ok', 'user' => $user];
             });
+
+            if ($result['status'] === 'unverified') {
+                Log::channel('auth')->warning('Google OAuth login blocked: account not verified', [
+                    'user_id' => $result['user']->id,
+                    'email' => $googleEmail,
+                    'ip' => request()->ip(),
+                    'reason' => 'email_not_verified',
+                ]);
+
+                return redirect()->route('login')->withErrors([
+                    'email' => 'Akun Anda belum diverifikasi. Silakan login menggunakan email dan password, lalu lakukan verifikasi akun di menu Pengaturan Akun agar dapat login dengan Google.',
+                ])->with('error', 'Akun Anda belum diverifikasi. Silakan verifikasi akun terlebih dahulu di menu Pengaturan Akun.');
+            }
+
+            $user = $result['user'];
 
             if (! $user) {
                 Log::channel('auth')->warning('Google OAuth login failed: account not registered', [
@@ -219,10 +260,10 @@ class GoogleAuthService
         }
     }
 
-    public function handleRegister(): RedirectResponse
+    public function handleRegister(?string $redirectUrl = null): RedirectResponse
     {
         try {
-            $googleUser = Socialite::driver('google')->user();
+            $googleUser = $this->driver($redirectUrl)->user();
             $googleId = (string) ($googleUser->getId() ?? $googleUser->id);
             $googleEmail = strtolower(trim((string) ($googleUser->getEmail() ?? $googleUser->email)));
             $googleName = trim((string) ($googleUser->getName() ?? $googleUser->name ?? ''));
@@ -235,6 +276,19 @@ class GoogleAuthService
                 ->first();
 
             if ($existingUser) {
+                if ($existingUser->email_verified_at === null) {
+                    Log::channel('auth')->warning('Google OAuth register blocked: existing account not verified', [
+                        'user_id' => $existingUser->id,
+                        'email' => $googleEmail,
+                        'ip' => request()->ip(),
+                        'reason' => 'email_not_verified',
+                    ]);
+
+                    return redirect()->route('login')->withErrors([
+                        'email' => 'Email ini sudah terdaftar tetapi belum diverifikasi. Silakan login menggunakan email dan password, lalu lakukan verifikasi akun di menu Pengaturan Akun agar dapat login dengan Google.',
+                    ])->with('error', 'Akun Anda belum diverifikasi. Silakan verifikasi akun terlebih dahulu di menu Pengaturan Akun.');
+                }
+
                 if (! $existingUser->google_id) {
                     $existingUser->update(['google_id' => $googleId]);
                 }
@@ -303,6 +357,7 @@ class GoogleAuthService
                     'is_link_active' => true,
                     'role' => 'admin_seller',
                 ]);
+                $user->forceFill(['email_verified_at' => now()])->save();
 
                 ActivityLogger::log(
                     'user_register',
@@ -341,5 +396,25 @@ class GoogleAuthService
 
             return redirect()->route('register')->with('error', 'Terjadi kesalahan saat menghubungkan akun Google. Silakan coba lagi.');
         }
+    }
+
+    private function driver(?string $redirectUrl = null): \Laravel\Socialite\Contracts\Provider
+    {
+        $provider = Socialite::driver('google');
+
+        if ($redirectUrl !== null && $redirectUrl !== '') {
+            $provider->redirectUrl($redirectUrl);
+        }
+
+        return $provider;
+    }
+
+    private function resolveRedirectUrl(): ?string
+    {
+        if (! (bool) config('services.google.dynamic_redirect', false)) {
+            return null;
+        }
+
+        return route('google.callback', ['locale' => app()->getLocale()]);
     }
 }

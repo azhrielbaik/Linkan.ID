@@ -48,7 +48,7 @@
                 <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 sm:p-3.5 mb-4 text-xs text-amber-900 flex items-start gap-2.5">
                     <i class="fas fa-exclamation-triangle text-amber-600 text-sm mt-0.5 shrink-0"></i>
                     <p class="leading-relaxed">
-                        <span class="font-bold">Perhatian:</span> Akun Anda saat ini terhubung dengan Google. Jika Anda mengganti email, koneksi Google akan otomatis diputuskan dan Anda perlu menghubungkannya kembali di menu Layanan Terhubung.
+                        <span class="font-bold">Perhatian:</span> Akun Anda saat ini terhubung dengan Google. Jika Anda mengganti email, koneksi Google akan otomatis diputuskan dan Anda perlu memverifikasi ulang email baru di menu Verifikasi Akun.
                     </p>
                 </div>
             @endif

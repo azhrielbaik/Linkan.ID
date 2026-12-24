@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class DigitalProductController extends Controller
@@ -101,16 +102,32 @@ class DigitalProductController extends Controller
         }
 
         $photos = $request->file('photos') ?? $request->file('image');
+        $platformFile = $request->file('platform_file');
+        $preUploadedPath = $this->resolvePreUploadedDeliverablePath($request, $platformFile);
+        if ($preUploadedPath !== null) {
+            $data['platform_file'] = $preUploadedPath;
+            $data['deliverable_url'] = $preUploadedPath;
+        }
 
         $this->digitalProductService->storeProduct(
             $data,
             Auth::id(),
             $photos,
-            $request->file('platform_file'),
+            $platformFile,
             $request->input('existing_media')
         );
 
-        return redirect()->route('admin.digital-products.index')->with('success', 'Produk digital berhasil ditambahkan!');
+        session()->flash('success', 'Produk digital berhasil ditambahkan!');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Produk digital berhasil ditambahkan!',
+                'redirect' => route('admin.digital-products.index'),
+            ]);
+        }
+
+        return redirect()->route('admin.digital-products.index');
     }
 
     public function edit($id)
@@ -258,16 +275,32 @@ class DigitalProductController extends Controller
         }
 
         $photos = $request->file('photos') ?? $request->file('image');
+        $platformFile = $request->file('platform_file');
+        $preUploadedPath = $this->resolvePreUploadedDeliverablePath($request, $platformFile);
+        if ($preUploadedPath !== null) {
+            $data['platform_file'] = $preUploadedPath;
+            $data['deliverable_url'] = $preUploadedPath;
+        }
 
         $this->digitalProductService->updateProduct(
             $product,
             $data,
             $photos,
-            $request->file('platform_file'),
+            $platformFile,
             $request->input('existing_media')
         );
 
-        return redirect()->route('admin.digital-products.index')->with('success', 'Produk berhasil diperbarui!');
+        session()->flash('success', 'Produk berhasil diperbarui!');
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Produk berhasil diperbarui!',
+                'redirect' => route('admin.digital-products.index'),
+            ]);
+        }
+
+        return redirect()->route('admin.digital-products.index');
     }
 
     public function destroy($id)
@@ -305,6 +338,22 @@ class DigitalProductController extends Controller
                 'errors' => $e->errors(),
             ], 422);
         }
+    }
+
+    private function resolvePreUploadedDeliverablePath(Request $request, $platformFile): ?string
+    {
+        if ($request->input('platform_type') !== 'upload' || $platformFile || ! $request->filled('uploaded_deliverable_path')) {
+            return null;
+        }
+
+        $path = (string) $request->input('uploaded_deliverable_path');
+        if (! str_starts_with($path, 'digital_products/') || str_contains($path, '..') || ! Storage::disk('public')->exists($path)) {
+            throw ValidationException::withMessages([
+                'uploaded_deliverable_path' => 'File produk yang diunggah tidak valid atau tidak ditemukan.',
+            ]);
+        }
+
+        return $path;
     }
 
     /**

@@ -2,8 +2,10 @@
 
 namespace App\Services\AdminSeller;
 
+use App\Mail\AccountVerificationOtpMail;
 use App\Mail\EmailChangeOtpMail;
 use App\Mail\EmailChangeVerificationMail;
+use App\Models\AccountVerificationOtp;
 use App\Models\Appearance;
 use App\Models\DigitalProduct;
 use App\Models\EmailChangeOtp;
@@ -343,7 +345,7 @@ class AccountService
         }
 
         $message = $wasGoogleConnected
-            ? 'Alamat email akun Anda berhasil diperbarui menjadi '.$newEmail.'. Koneksi Google Anda telah diputuskan secara otomatis karena email akun berubah. Silakan hubungkan kembali di halaman Layanan Terhubung jika diperlukan.'
+            ? 'Alamat email akun Anda berhasil diperbarui menjadi '.$newEmail.'. Koneksi Google Anda telah diputuskan secara otomatis karena email akun berubah. Silakan verifikasi ulang email baru di menu Verifikasi Akun agar dapat login dengan Google.'
             : 'Alamat email akun Anda berhasil diperbarui menjadi '.$newEmail.'.';
 
         return [
@@ -351,6 +353,169 @@ class AccountService
             'message' => $message,
             'user' => $user,
         ];
+    }
+
+    /**
+     * Request a 6-digit email OTP to verify the seller's account and enable Google login.
+     *
+     * @throws ValidationException
+     */
+    public function requestAccountVerificationOtp(User $user): void
+    {
+        if ($user->email_verified_at !== null) {
+            throw ValidationException::withMessages([
+                'account_verify' => 'Akun Anda sudah terverifikasi.',
+            ]);
+        }
+
+        $cooldownKey = 'account_verify_otp_cooldown|'.$user->id;
+        if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+            $seconds = RateLimiter::availableIn($cooldownKey);
+
+            throw ValidationException::withMessages([
+                'account_verify' => "Tunggu {$seconds} detik sebelum meminta kode verifikasi baru.",
+            ]);
+        }
+
+        $limitKey = 'account_verify_otp_req|'.$user->id;
+        if (RateLimiter::tooManyAttempts($limitKey, 3)) {
+            $seconds = RateLimiter::availableIn($limitKey);
+
+            throw ValidationException::withMessages([
+                'account_verify' => "Terlalu banyak permintaan kode verifikasi. Coba lagi dalam {$seconds} detik.",
+            ]);
+        }
+
+        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        AccountVerificationOtp::where('user_id', $user->id)->delete();
+        AccountVerificationOtp::create([
+            'user_id' => $user->id,
+            'email' => $user->email,
+            'otp_hash' => Hash::make($otp),
+            'attempts' => 0,
+            'expires_at' => now()->addMinutes(AccountVerificationOtp::TTL_MINUTES),
+        ]);
+
+        try {
+            $this->sendAccountVerificationOtpMail($user, $otp);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim OTP verifikasi akun: '.$e->getMessage(), ['user_id' => $user->id]);
+            AccountVerificationOtp::where('user_id', $user->id)->delete();
+
+            throw ValidationException::withMessages([
+                'account_verify' => 'Gagal mengirim kode verifikasi ke email. Silakan coba lagi.',
+            ]);
+        }
+
+        RateLimiter::hit($cooldownKey, 60);
+        RateLimiter::hit($limitKey, 900);
+
+        ActivityLogger::log(
+            'account_verification_otp_requested',
+            "User {$user->name} meminta kode OTP verifikasi akun ke {$user->email}.",
+            ['email' => $user->email],
+            $user->id
+        );
+    }
+
+    private function sendAccountVerificationOtpMail(User $user, string $otp): void
+    {
+        $mailable = new AccountVerificationOtpMail($otp, $user->name, AccountVerificationOtp::TTL_MINUTES);
+
+        if (config('mail.default') !== 'smtp') {
+            Mail::to($user->email)->send($mailable);
+
+            return;
+        }
+
+        $mailers = ['smtp', 'smtp_ssl', 'smtp'];
+        $lastException = null;
+
+        foreach ($mailers as $attempt => $mailer) {
+            try {
+                Mail::mailer($mailer)->to($user->email)->send(clone $mailable);
+
+                return;
+            } catch (\Throwable $e) {
+                $lastException = $e;
+                Log::warning('Percobaan #'.($attempt + 1)." kirim OTP verifikasi akun via [{$mailer}] gagal: ".$e->getMessage(), [
+                    'user_id' => $user->id,
+                ]);
+                if ($attempt < count($mailers) - 1) {
+                    usleep(250_000);
+                }
+            }
+        }
+
+        throw $lastException;
+    }
+
+    /**
+     * Verify the 6-digit account verification OTP and mark email_verified_at.
+     *
+     * @throws ValidationException
+     */
+    public function verifyAccountVerificationOtp(User $user, string $otp): void
+    {
+        if ($user->email_verified_at !== null) {
+            return;
+        }
+
+        $record = AccountVerificationOtp::where('user_id', $user->id)->first();
+        if (! $record || $record->email !== $user->email) {
+            throw ValidationException::withMessages([
+                'account_verify_otp' => 'Tidak ada kode verifikasi aktif. Silakan kirim kode terlebih dahulu.',
+            ]);
+        }
+
+        if ($record->isExpired()) {
+            $record->delete();
+
+            throw ValidationException::withMessages([
+                'account_verify_otp' => 'Kode verifikasi sudah kedaluwarsa. Silakan minta kode baru.',
+            ]);
+        }
+
+        if ($record->isExceededAttempts()) {
+            $record->delete();
+
+            throw ValidationException::withMessages([
+                'account_verify_otp' => 'Terlalu banyak percobaan salah. Silakan minta kode verifikasi baru.',
+            ]);
+        }
+
+        if (! Hash::check($otp, $record->otp_hash)) {
+            $record->increment('attempts');
+            $remaining = max(0, AccountVerificationOtp::MAX_ATTEMPTS - $record->fresh()->attempts);
+
+            if ($remaining === 0) {
+                $record->delete();
+
+                throw ValidationException::withMessages([
+                    'account_verify_otp' => 'Kode verifikasi salah terlalu banyak kali. Silakan minta kode baru.',
+                ]);
+            }
+
+            throw ValidationException::withMessages([
+                'account_verify_otp' => "Kode verifikasi salah. Sisa percobaan: {$remaining} kali.",
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $record) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $record->delete();
+
+            RateLimiter::clear('account_verify_otp_cooldown|'.$user->id);
+            RateLimiter::clear('account_verify_otp_req|'.$user->id);
+
+            ActivityLogger::log(
+                'account_verified',
+                "User {$user->name} ({$user->email}) berhasil memverifikasi akun melalui OTP email.",
+                ['email' => $user->email],
+                $user->id
+            );
+        });
     }
 
     /**

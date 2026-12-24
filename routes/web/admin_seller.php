@@ -83,6 +83,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::post('/account/email/request-otp', [AccountController::class, 'requestEmailChangeOtp'])->name('account.email.request-otp');
     Route::post('/account/email/verify-otp', [AccountController::class, 'verifyEmailChangeOtp'])->name('account.email.verify-otp');
     Route::get('/account/email/verify/{token}', [AccountController::class, 'verifyEmailChange'])->name('account.email.verify');
+    Route::post('/account/verify/request-otp', [AccountController::class, 'requestAccountVerificationOtp'])
+        ->middleware('throttle:5,1')
+        ->name('account.verify.request-otp');
+    Route::post('/account/verify/confirm-otp', [AccountController::class, 'verifyAccountVerificationOtp'])
+        ->middleware('throttle:10,1')
+        ->name('account.verify.confirm-otp');
     Route::delete('/account/google', [AccountController::class, 'disconnectGoogle'])->name('account.google.disconnect');
     Route::delete('/account/sessions/{sessionId}', [AccountController::class, 'revokeSession'])->name('account.session.revoke');
     Route::delete('/account/sessions', [AccountController::class, 'revokeAllSessions'])->name('account.sessions.revoke-all');

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreDigitalProductRequest extends FormRequest
 {
@@ -24,9 +25,16 @@ class StoreDigitalProductRequest extends FormRequest
                     $fail('Deskripsi produk tidak boleh lebih dari 250 kata.');
                 }
             }],
-            'platform_type' => 'required|string|in:upload,dropbox,gdrive,other',
-            'platform_url' => 'nullable|url|max:255|required_if:platform_type,dropbox,gdrive,other',
-            'platform_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar|required_if:platform_type,upload',
+            'platform_type' => 'required|string|in:upload,other',
+            'platform_url' => 'nullable|url|max:255|required_if:platform_type,other',
+            'platform_file' => [
+                'nullable',
+                'file',
+                'mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar',
+                'max:51200',
+                Rule::requiredIf(fn () => $this->input('platform_type') === 'upload' && ! $this->filled('uploaded_deliverable_path')),
+            ],
+            'uploaded_deliverable_path' => 'nullable|string|max:500',
             'price_raw' => 'required|numeric',
             'sale_price_raw' => 'nullable|numeric',
             'pricing_type' => 'nullable|string|in:fixed,pwyw',

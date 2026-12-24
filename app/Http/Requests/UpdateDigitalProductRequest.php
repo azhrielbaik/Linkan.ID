@@ -24,9 +24,10 @@ class UpdateDigitalProductRequest extends FormRequest
                     $fail('Deskripsi produk tidak boleh lebih dari 250 kata.');
                 }
             }],
-            'platform_type' => 'required|string|in:upload,dropbox,gdrive,other',
-            'platform_url' => 'nullable|url|max:255|required_if:platform_type,dropbox,gdrive,other',
-            'platform_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar',
+            'platform_type' => 'required|string|in:upload,other',
+            'platform_url' => 'nullable|url|max:255|required_if:platform_type,other',
+            'platform_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar|max:51200',
+            'uploaded_deliverable_path' => 'nullable|string|max:500',
             'price_raw' => 'required|numeric',
             'sale_price_raw' => 'nullable|numeric',
             'pricing_type' => 'nullable|string|in:fixed,pwyw',
