@@ -98,6 +98,18 @@ class DigitalProduct extends Model
         return $this->hasMany(ProductReview::class, 'product_id');
     }
 
+    public function stockLogs()
+    {
+        return $this->hasMany(ProductStockLog::class, 'product_id');
+    }
+
+    public function appearances()
+    {
+        return $this->belongsToMany(Appearance::class, 'appearance_product', 'digital_product_id', 'appearance_id')
+            ->withPivot(['is_visible', 'sort_order'])
+            ->withTimestamps();
+    }
+
     public function setPlatformTypeAttribute($value): void
     {
         $this->attributes['platform_type'] = $value;

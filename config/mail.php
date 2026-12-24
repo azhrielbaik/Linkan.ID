@@ -46,7 +46,21 @@ return [
             'encryption' => env('MAIL_ENCRYPTION', 'tls'),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => (int) env('MAIL_TIMEOUT', 15),
+            'timeout' => (int) env('MAIL_TIMEOUT', 8),
+            'source_ip' => env('MAIL_SOURCE_IP', '0.0.0.0') ?: null,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url(env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
+        'smtp_ssl' => [
+            'transport' => 'smtp',
+            'scheme' => 'smtps',
+            'host' => env('MAIL_HOST', 'smtp.gmail.com'),
+            'port' => (int) env('MAIL_FALLBACK_PORT', 465),
+            'encryption' => 'ssl',
+            'username' => env('MAIL_USERNAME'),
+            'password' => env('MAIL_PASSWORD'),
+            'timeout' => (int) env('MAIL_TIMEOUT', 8),
+            'source_ip' => env('MAIL_SOURCE_IP', '0.0.0.0') ?: null,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url(env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 

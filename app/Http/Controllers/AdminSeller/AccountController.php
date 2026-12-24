@@ -7,9 +7,11 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\AdminSeller\AccountService;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AccountController extends Controller
 {
@@ -113,6 +115,27 @@ class AccountController extends Controller
         return redirect()->route('admin.settings')->with('success', 'Informasi profil berhasil diperbarui.');
     }
 
+    public function verifyCurrentPassword(Request $request): JsonResponse
+    {
+        $request->validate([
+            'current_password' => 'required|string',
+        ], [
+            'current_password.required' => 'Password saat ini wajib diisi.',
+        ]);
+
+        if (! Hash::check($request->current_password, Auth::user()->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Password saat ini tidak sesuai.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Password saat ini terverifikasi.',
+        ]);
+    }
+
     public function updatePassword(Request $request)
     {
         $request->validate([
@@ -202,6 +225,32 @@ class AccountController extends Controller
             'success',
             $result['message']
         );
+    }
+
+    public function requestAccountVerificationOtp()
+    {
+        $user = Auth::user();
+        $this->accountService->requestAccountVerificationOtp($user);
+
+        return redirect()->route('admin.account')
+            ->with('account_verify_otp_sent', true)
+            ->with('success', "Kode verifikasi 6 digit telah dikirim ke {$user->email}. Kode berlaku selama 10 menit.");
+    }
+
+    public function verifyAccountVerificationOtp(Request $request)
+    {
+        $request->validate([
+            'account_verify_otp' => 'required|string|size:6|regex:/^[0-9]{6}$/',
+        ], [
+            'account_verify_otp.required' => 'Kode verifikasi wajib diisi.',
+            'account_verify_otp.size' => 'Kode verifikasi harus terdiri dari 6 digit.',
+            'account_verify_otp.regex' => 'Kode verifikasi hanya boleh berisi angka.',
+        ]);
+
+        $this->accountService->verifyAccountVerificationOtp(Auth::user(), $request->input('account_verify_otp'));
+
+        return redirect()->route('admin.account')
+            ->with('success', 'Akun berhasil diverifikasi! Sekarang Anda dapat login menggunakan Google.');
     }
 
     public function disconnectGoogle()

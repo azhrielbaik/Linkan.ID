@@ -1186,3 +1186,373 @@ html.dark .dashboard-beranda-page .tx-status.failed {
     background: rgba(153, 27, 27, 0.2) !important;
     color: #f87171 !important;
 }
+
+/* =========================================================
+   PLATFORM ADMIN NOTICES CARDS & DETAIL MODAL
+   ========================================================= */
+.dashboard-beranda-page .platform-notices-section {
+    margin-bottom: 24px;
+}
+
+.dashboard-beranda-page .platform-notices-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.dashboard-beranda-page .platform-notices-heading-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dashboard-beranda-page .platform-notices-heading-group h3 {
+    margin: 0;
+}
+
+.dashboard-beranda-page .platform-notices-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #c2410c;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.dashboard-beranda-page .platform-notices-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+}
+
+.dashboard-beranda-page .platform-notice-card {
+    appearance: none;
+    text-align: left;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 15px;
+    border-radius: 14px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    font-family: inherit;
+}
+
+.dashboard-beranda-page .platform-notice-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+}
+
+.dashboard-beranda-page .platform-notice-card.is-danger {
+    border-left: 3px solid #ef4444;
+}
+
+.dashboard-beranda-page .platform-notice-card.is-warning {
+    border-left: 3px solid #f59e0b;
+}
+
+.dashboard-beranda-page .platform-notice-card.is-success {
+    border-left: 3px solid #10b981;
+}
+
+.dashboard-beranda-page .platform-notice-card.is-info {
+    border-left: 3px solid #3b82f6;
+}
+
+.dashboard-beranda-page .platform-notice-card:focus-visible {
+    outline: 2px solid #ED842C;
+    outline-offset: 2px;
+}
+
+.dashboard-beranda-page .platform-notice-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.platform-notice-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.platform-notice-icon.is-danger { background: #fef2f2; color: #dc2626; }
+.platform-notice-icon.is-warning { background: #fffbeb; color: #d97706; }
+.platform-notice-icon.is-success { background: #ecfdf5; color: #059669; }
+.platform-notice-icon.is-info { background: #eff6ff; color: #2563eb; }
+
+.platform-notice-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.platform-notice-badge.is-danger { background: #fef2f2; color: #b91c1c; }
+.platform-notice-badge.is-warning { background: #fffbeb; color: #b45309; }
+.platform-notice-badge.is-success { background: #ecfdf5; color: #047857; }
+.platform-notice-badge.is-info { background: #eff6ff; color: #1d4ed8; }
+
+.dashboard-beranda-page .platform-notice-title {
+    margin: 2px 0 0 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.dashboard-beranda-page .platform-notice-summary {
+    margin: 0;
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    flex: 1;
+}
+
+.dashboard-beranda-page .platform-notice-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    margin-top: auto;
+    border-top: 1px solid #f1f5f9;
+    font-size: 11px;
+}
+
+.dashboard-beranda-page .platform-notice-time {
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.dashboard-beranda-page .platform-notice-cta {
+    color: #ED842C;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.dashboard-beranda-page .platform-notices-empty {
+    text-align: center;
+    padding: 28px 20px;
+    border-radius: 14px;
+    border: 1px dashed #e2e8f0;
+    background: #ffffff;
+    color: #64748b;
+}
+
+.dashboard-beranda-page .platform-notices-empty i {
+    font-size: 24px;
+    color: #10b981;
+    margin-bottom: 8px;
+    display: block;
+}
+
+.dashboard-beranda-page .platform-notices-empty-title {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.dashboard-beranda-page .platform-notices-empty-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+/* Native Dialog Modal */
+.platform-notice-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: calc(100% - 32px);
+    max-width: 480px;
+    border: none;
+    border-radius: 16px;
+    padding: 0;
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+}
+
+.platform-notice-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+.platform-notice-dialog-inner {
+    padding: 20px;
+}
+
+.platform-notice-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.platform-notice-dialog-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.platform-notice-dialog-title {
+    margin: 6px 0 0 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.3;
+}
+
+.platform-notice-dialog-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.platform-notice-dialog-meta {
+    margin-bottom: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.platform-notice-dialog-message {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: #334155;
+    white-space: pre-line;
+}
+
+.platform-notice-dialog-time {
+    margin-top: 12px;
+    font-size: 11.5px;
+    color: #94a3b8;
+}
+
+.platform-notice-dialog-footer {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.platform-notice-btn-secondary,
+.platform-notice-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.platform-notice-btn-secondary {
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #475569;
+}
+
+.platform-notice-btn-primary {
+    border: none;
+    background: #ED842C;
+    color: #ffffff;
+}
+
+.platform-notice-btn-primary:hover {
+    background: #d07323;
+    color: #ffffff;
+}
+
+html.dark .dashboard-beranda-page .platform-notice-card,
+html.dark .dashboard-beranda-page .platform-notices-empty,
+html.dark .platform-notice-dialog {
+    background: #1c212e;
+    border-color: #2a3241;
+    color: #f1f5f9;
+}
+
+html.dark .dashboard-beranda-page .platform-notice-title,
+html.dark .dashboard-beranda-page .platform-notices-empty-title,
+html.dark .platform-notice-dialog-title {
+    color: #ffffff;
+}
+
+html.dark .dashboard-beranda-page .platform-notice-summary,
+html.dark .dashboard-beranda-page .platform-notices-empty-desc,
+html.dark .platform-notice-dialog-message {
+    color: #cbd5e1;
+}
+
+html.dark .dashboard-beranda-page .platform-notice-footer,
+html.dark .platform-notice-dialog-footer {
+    border-top-color: #2a3241;
+}
+
+html.dark .platform-notice-dialog-meta,
+html.dark .platform-notice-dialog-close,
+html.dark .platform-notice-btn-secondary {
+    background: #141824;
+    border-color: #2a3241;
+    color: #cbd5e1;
+}
+
+@media (max-width: 640px) {
+    .dashboard-beranda-page .platform-notices-grid {
+        grid-template-columns: 1fr;
+    }
+}

@@ -242,4 +242,62 @@ class ShortlinkFeatureTest extends TestCase
         $response->assertSee('data-created="'.$link->created_at->format('d M Y, H:i').'"', false);
         $response->assertSee('data-updated="'.$link->updated_at->format('d M Y, H:i').'"', false);
     }
+
+    public function test_pagination_is_hidden_when_shortlinks_fit_on_one_page_and_shown_when_exceeding(): void
+    {
+        for ($i = 1; $i <= 6; $i++) {
+            Shortlink::create([
+                'user_id' => $this->user->id,
+                'slug' => 'page-test-'.$i,
+                'destination' => 'https://example.com/'.$i,
+            ]);
+        }
+
+        $singlePage = $this->get(route('admin.shortlinks.index'));
+        $singlePage->assertOk();
+        $singlePage->assertDontSee('shortlinksPaginationContainer', false);
+
+        Shortlink::create([
+            'user_id' => $this->user->id,
+            'slug' => 'page-test-7',
+            'destination' => 'https://example.com/7',
+        ]);
+
+        $multiPage = $this->get(route('admin.shortlinks.index'));
+        $multiPage->assertOk();
+        $multiPage->assertSee('shortlinksPaginationContainer', false);
+    }
+
+    public function test_owner_can_delete_shortlink_and_ui_renders_delete_controls(): void
+    {
+        $link = Shortlink::create([
+            'user_id' => $this->user->id,
+            'title' => 'Tautan Akan Dihapus',
+            'slug' => 'delete-me-link',
+            'destination' => 'https://example.com/delete-me',
+        ]);
+
+        ShortlinkClick::create([
+            'shortlink_id' => $link->id,
+            'user_id' => $this->user->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'PHPUnit',
+            'source' => 'direct',
+        ]);
+
+        $indexResponse = $this->get('/id/admin/shortlinks');
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('popovertarget="sl-mobile-menu-'.$link->id.'"', false);
+        $indexResponse->assertSee('id="sl-mobile-menu-'.$link->id.'"', false);
+        $indexResponse->assertSee('id="panel-btn-delete"', false);
+        $indexResponse->assertSee('id="sl-delete-dialog"', false);
+        $indexResponse->assertSee('data-delete-url-template="/id/admin/shortlinks/__ID__"', false);
+
+        $deleteResponse = $this->delete('/id/admin/shortlinks/'.$link->id);
+        $deleteResponse->assertRedirect();
+        $deleteResponse->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('shortlinks', ['id' => $link->id]);
+        $this->assertDatabaseMissing('shortlink_clicks', ['shortlink_id' => $link->id]);
+    }
 }

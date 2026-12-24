@@ -25,7 +25,7 @@
                                      style="padding: 14px 12px; border: 2px solid #e5e7eb; border-radius: 10px; cursor: pointer; text-align: center; transition: all 0.2s;">
                                     <i class="fas fa-plus-circle" style="font-size: 20px; color: #6366f1; margin-bottom: 8px; display: block;"></i>
                                     <div style="font-weight: 700; font-size: 13px; color: #0f172a;">Buat Produk Baru</div>
-                                    <div style="font-size: 11px; color: #64748b; margin-top: 3px;">Isi detail produk dari awal</div>
+                                    <div style="font-size: 11px; color: #64748b; margin-top: 3px;">Otomatis tersimpan di Toko &amp; langsung dipasang ke microsite ini</div>
                                 </div>
                             </div>
                         </div>
@@ -63,6 +63,10 @@
 
                         {{-- Konten wizard buat produk baru --}}
                         <div id="dpCreatePanel" style="display: none;">
+                            <div style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; margin-bottom: 16px; border-radius: 8px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; font-size: 12.5px; line-height: 1.45;">
+                                <i class="fas fa-circle-info" style="margin-top: 2px; flex-shrink: 0;" aria-hidden="true"></i>
+                                <span>Perubahan detail &amp; harga berlaku untuk Toko dan semua microsite yang menampilkan produk ini.</span>
+                            </div>
                             <!-- Stepper UI -->
                             <div class="dp-stepper-wrapper">
                             <div class="dp-stepper-item active" id="dp-step-indicator-1">

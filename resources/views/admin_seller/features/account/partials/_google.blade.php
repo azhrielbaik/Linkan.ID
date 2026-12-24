@@ -1,60 +1,107 @@
-<!-- ROW 3: LAYANAN TERHUBUNG (CONNECTED OAUTH) -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 py-6 sm:py-8">
+<!-- ROW 3: VERIFIKASI AKUN -->
+@php
+    $isVerified = $user->email_verified_at !== null;
+    $showOtpForm = ! $isVerified && (session('account_verify_otp_sent') || $errors->has('account_verify_otp') || $errors->has('account_verify'));
+@endphp
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 py-6 sm:py-8" id="account-verification-section">
     <div class="lg:col-span-4">
-        <h3 class="text-sm font-bold text-slate-900">Layanan Terhubung</h3>
+        <h3 class="text-sm font-bold text-slate-900">Verifikasi Akun</h3>
         <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-            Tautkan akun pihak ketiga seperti Google untuk proses masuk yang cepat dan aman tanpa mengetikkan password.
+            Verifikasi akun Anda menggunakan kode OTP email agar dapat login dengan Google secara aman.
         </p>
     </div>
 
     <div class="lg:col-span-8 max-w-2xl">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-xl border border-slate-200 bg-white shadow-xs">
             <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
-                <div class="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24">
-                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.65v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.14z"/>
-                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.27 21.36 7.35 24 12 24z"/>
-                        <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.14-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.94 0 12s.46 3.84 1.26 5.42l4.02-3.15z"/>
-                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.27 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                    </svg>
+                <div class="w-10 h-10 rounded-lg {{ $isVerified ? 'bg-emerald-50 border-emerald-200 text-emerald-600' : 'bg-amber-50 border-amber-200 text-amber-600' }} border flex items-center justify-center shrink-0">
+                    <i class="fas {{ $isVerified ? 'fa-shield-check' : 'fa-envelope-open-text' }} text-base" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0">
-                    <h4 class="text-sm font-bold text-slate-900">Google</h4>
-                    <p class="text-xs text-slate-500 mt-0.5">Login akun Google</p>
+                    <h4 class="text-sm font-bold text-slate-900">
+                        {{ $isVerified ? 'Akun Terverifikasi' : 'Verifikasi Kode Email' }}
+                    </h4>
+                    <p class="text-xs text-slate-500 mt-0.5 break-all">
+                        @if($isVerified)
+                            Login dengan Google sudah aktif untuk <strong>{{ $user->email }}</strong>.
+                        @else
+                            Kirim kode 6 digit ke <strong>{{ $user->email }}</strong> untuk mengaktifkan login Google.
+                        @endif
+                    </p>
                 </div>
             </div>
 
-            <div class="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                @if($user->google_id)
+            <div class="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+                @if($isVerified)
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <i class="fas fa-check-circle text-emerald-600"></i> Terhubung
+                        <i class="fas fa-check-circle text-emerald-600" aria-hidden="true"></i> Terverifikasi
                     </span>
-                    <button 
-                        type="button" 
-                        onclick="showDisconnectGoogleModal()" 
-                        class="px-3.5 py-1.5 border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold rounded-lg transition cursor-pointer"
-                    >
-                        Putuskan
-                    </button>
                 @else
-                    <div class="flex flex-col sm:items-end gap-1.5">
-                        <div class="flex items-center gap-2.5">
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                                Tidak Terhubung
-                            </span>
-                            <a 
-                                href="{{ route('google.connect') }}" 
-                                class="px-3.5 py-1.5 border border-[#ED842C] text-[#ED842C] hover:bg-[#ED842C] hover:text-white text-xs font-bold rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer no-underline"
-                            >
-                                <i class="fab fa-google text-xs"></i> Hubungkan
-                            </a>
-                        </div>
-                        <span class="text-[11px] text-slate-500 font-normal">
-                            Hanya akun Google dengan email yang sama yang dapat dihubungkan.
-                        </span>
-                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                        <i class="fas fa-clock text-amber-600" aria-hidden="true"></i> Belum Verifikasi
+                    </span>
+                    <form action="{{ route('admin.account.verify.request-otp') }}" method="POST" class="m-0">
+                        @csrf
+                        <button
+                            type="submit"
+                            class="px-3.5 py-1.5 bg-[#ED842C] hover:bg-[#d07323] text-white text-xs font-bold rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                            <i class="fas fa-paper-plane text-[11px]" aria-hidden="true"></i>
+                            {{ $showOtpForm ? 'Kirim Ulang' : 'Kirim Kode' }}
+                        </button>
+                    </form>
                 @endif
             </div>
         </div>
+
+        @if(! $isVerified && $showOtpForm)
+            <div class="mt-4 border border-slate-200 rounded-xl p-4 sm:p-5 bg-white shadow-xs">
+                @error('account_verify')
+                    <p class="text-xs text-red-500 mb-3 font-medium flex items-center gap-1">
+                        <i class="fas fa-circle-exclamation text-[11px]" aria-hidden="true"></i> {{ $message }}
+                    </p>
+                @enderror
+
+                <form action="{{ route('admin.account.verify.confirm-otp') }}" method="POST" class="space-y-4">
+                    @csrf
+
+                    <div class="rounded-xl border border-blue-200 bg-blue-50/80 p-3.5">
+                        <p class="text-xs text-blue-800 leading-relaxed">
+                            Masukkan <strong>kode OTP 6 digit</strong> yang dikirim ke <strong>{{ $user->email }}</strong>. Kode berlaku selama <strong>10 menit</strong>.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label for="account_verify_otp" class="block text-xs font-bold text-slate-700 mb-1.5">Kode Verifikasi (6 Digit)</label>
+                        <input
+                            type="text"
+                            id="account_verify_otp"
+                            name="account_verify_otp"
+                            maxlength="6"
+                            inputmode="numeric"
+                            pattern="[0-9]{6}"
+                            autocomplete="one-time-code"
+                            class="w-full px-3.5 py-2.5 rounded-lg border text-center text-xl font-bold tracking-[0.5em] @error('account_verify_otp') border-red-300 ring-1 ring-red-300 @else border-slate-200 @enderror focus:ring-2 focus:ring-[#ED842C] focus:border-[#ED842C] outline-none transition text-slate-800"
+                            placeholder="000000"
+                            required
+                        >
+                        @error('account_verify_otp')
+                            <p class="text-xs text-red-500 mt-1.5 font-medium flex items-center gap-1">
+                                <i class="fas fa-circle-exclamation text-[11px]" aria-hidden="true"></i> {{ $message }}
+                            </p>
+                        @enderror
+                    </div>
+
+                    <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <button
+                            type="submit"
+                            class="w-full sm:w-auto justify-center px-5 py-2.5 bg-[#ED842C] hover:bg-[#d07323] text-white text-xs font-bold rounded-lg transition shadow-xs inline-flex items-center gap-2 cursor-pointer"
+                        >
+                            <i class="fas fa-check text-[11px]" aria-hidden="true"></i> Verifikasi Akun
+                        </button>
+                    </div>
+                </form>
+            </div>
+        @endif
     </div>
 </div>

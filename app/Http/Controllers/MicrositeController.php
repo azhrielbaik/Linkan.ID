@@ -10,10 +10,11 @@ use App\Models\Shortlink;
 use App\Models\SocialMediaElement;
 use App\Models\TextElement;
 use App\Models\VideoElement;
+use App\Services\AdminSeller\DigitalProductService;
+use App\Services\AdminSeller\MicrositeTemplateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class MicrositeController extends Controller
 {
@@ -56,20 +57,10 @@ class MicrositeController extends Controller
         // Mode Gallery: Tampilkan semua microsite
         if ($viewMode == 'gallery') {
             $digitalProducts = $allDigitalProducts;
-            $appearances = Appearance::where('user_id', $user->id)->latest()->get();
-
-            // Precalculate accurate product count for each microsite without extra DB queries
-            $existingProductIds = $allDigitalProducts->pluck('id')->flip()->all();
-            foreach ($appearances as $app) {
-                $appProductIds = $app->getDigitalProductIds();
-                $validCount = 0;
-                foreach ($appProductIds as $pId) {
-                    if (isset($existingProductIds[$pId])) {
-                        $validCount++;
-                    }
-                }
-                $app->digital_products_count = $validCount;
-            }
+            $appearances = Appearance::where('user_id', $user->id)
+                ->withCount('digitalProducts')
+                ->latest()
+                ->get();
 
             // Total page views per alias
             $viewsData = DB::table('link_views')
@@ -131,8 +122,16 @@ class MicrositeController extends Controller
             return $el;
         });
 
-        $digitalProducts = $digitalProducts->map(function ($el) {
+        $pivotVisibility = DB::table('appearance_product')
+            ->where('appearance_id', $appearance->id)
+            ->pluck('is_visible', 'digital_product_id')
+            ->all();
+
+        $digitalProducts = $digitalProducts->map(function ($el) use ($pivotVisibility) {
             $el->type = 'digitalproduct';
+            $el->is_active = array_key_exists($el->id, $pivotVisibility)
+                ? (bool) $pivotVisibility[$el->id]
+                : (bool) ($el->is_active ?? true);
 
             return $el;
         });
@@ -152,33 +151,9 @@ class MicrositeController extends Controller
             return $pos !== false ? $pos : 9999;
         })->values();
 
-        // Ambil semua produk digital milik user untuk fitur "Pilih dari Toko"
-        $existingProducts = DigitalProduct::where('user_id', $user->id)
-            ->select('id', 'title', 'price', 'pricing_type', 'price_min', 'image', 'media_files')
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(function ($p) {
-                // Resolve URL gambar untuk preview di picker
-                $image = null;
-                $mediaFiles = is_string($p->media_files) ? json_decode($p->media_files, true) : $p->media_files;
-                if (is_array($mediaFiles) && count($mediaFiles) > 0) {
-                    $url = $mediaFiles[0]['url'] ?? $mediaFiles[0]['path'] ?? null;
-                    if ($url) {
-                        $image = str_starts_with($url, 'http') ? $url : asset('storage/'.$url);
-                    }
-                } elseif ($p->image) {
-                    $image = str_starts_with($p->image, 'http') ? $p->image : asset('storage/'.$p->image);
-                }
-
-                return [
-                    'id' => $p->id,
-                    'title' => $p->title,
-                    'price' => $p->pricing_type === 'fixed'
-                        ? 'Rp '.number_format($p->price, 0, ',', '.')
-                        : 'Mulai Rp '.number_format($p->price_min, 0, ',', '.'),
-                    'image' => $image,
-                ];
-            });
+        // Ambil semua produk digital milik user untuk fitur "Pilih dari Toko" menggunakan relasi pivot
+        $existingProducts = collect(app(DigitalProductService::class)->getPickerProductsForUser((int) $user->id));
+        $micrositeCounts = $existingProducts->pluck('microsite_count', 'id')->all();
 
         return view('admin_seller.features.microsites.index', compact(
             'digitalProducts',
@@ -191,7 +166,8 @@ class MicrositeController extends Controller
             'allElements',
             'totalProducts',
             'viewMode',
-            'existingProducts'
+            'existingProducts',
+            'micrositeCounts'
         ));
     }
 
@@ -202,7 +178,7 @@ class MicrositeController extends Controller
         return response()->json($availability);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, MicrositeTemplateService $templateService)
     {
         $user = auth()->user();
         $normalizedAlias = strtolower(trim((string) $request->input('alias', '')));
@@ -235,18 +211,31 @@ class MicrositeController extends Controller
 
         $themeColor = $themeColors[$request->purpose] ?? '#FF9040';
 
-        // Selalu buat microsite baru
-        $appearance = new Appearance;
-        $appearance->user_id = $user->id;
-        $appearance->title = $request->title;
-        $appearance->alias = $availability['alias'];
-        $appearance->name = $user->name; // Default profile name
-        $appearance->bio = $request->bio;
-        $appearance->theme_color = $themeColor;
-        $appearance->save();
+        // Selalu buat microsite baru beserta elemen starter jika tujuan memiliki template.
+        [$appearance, $createdBlocksCount] = DB::transaction(function () use ($user, $request, $availability, $themeColor, $templateService) {
+            $appearance = new Appearance;
+            $appearance->user_id = $user->id;
+            $appearance->title = $request->title;
+            $appearance->alias = $availability['alias'];
+            $appearance->name = $user->name; // Default profile name
+            $appearance->bio = $request->bio;
+            $appearance->theme_color = $themeColor;
+            $appearance->blocks_order = ['profile'];
+            $appearance->save();
+
+            $createdBlocks = $templateService->applyTemplate($appearance, $user, (string) $request->purpose);
+
+            return [$appearance, $createdBlocks];
+        });
+
+        $successMessage = 'Microsite baru "'.$request->title.'" berhasil dibuat! Alamat Anda sekarang: linkan.id/'.$appearance->alias;
+        if ($createdBlocksCount > 0) {
+            $templateLabel = $templateService->templateLabel((string) $request->purpose) ?? 'Template';
+            $successMessage .= ' '.$templateLabel.' siap pakai sudah ditambahkan—silakan sesuaikan isinya.';
+        }
 
         return redirect()->route('admin.microsites.index', ['mode' => 'edit', 'id' => $appearance->id])
-            ->with('success', 'Microsite baru "'.$request->title.'" berhasil dibuat! Alamat Anda sekarang: linkan.id/'.$appearance->alias);
+            ->with('success', $successMessage);
     }
 
     /**
@@ -319,31 +308,6 @@ class MicrositeController extends Controller
         $appearance = Appearance::where('user_id', $user->id)->findOrFail($id);
 
         $title = $appearance->title ?? $appearance->name;
-
-        // Clean up digital products associated with this microsite
-        $blocksOrder = $appearance->getBlocksOrderArray();
-        foreach ($blocksOrder as $block) {
-            if (str_starts_with($block, 'digitalproduct_')) {
-                $productId = str_replace('digitalproduct_', '', $block);
-                $product = DigitalProduct::where('id', $productId)->where('user_id', $user->id)->first();
-                if ($product) {
-                    if ($product->media_files) {
-                        $mediaFiles = is_string($product->media_files) ? json_decode($product->media_files, true) : $product->media_files;
-                        if (is_array($mediaFiles)) {
-                            foreach ($mediaFiles as $media) {
-                                if (isset($media['path'])) {
-                                    Storage::disk('public')->delete($media['path']);
-                                }
-                            }
-                        }
-                    }
-                    if ($product->deliverable_type === 'upload' && $product->deliverable_url) {
-                        Storage::disk('public')->delete($product->deliverable_url);
-                    }
-                    $product->delete();
-                }
-            }
-        }
 
         $appearance->delete();
 

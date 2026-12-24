@@ -1215,41 +1215,89 @@
     function deleteDynamicDigitalProduct(id) {
         const showModal = typeof window.showDeleteConfirmModal === 'function' ? window.showDeleteConfirmModal : ((t, cb) => { if (confirm(t)) cb(); });
 
-        showModal('Yakin ingin menghapus Produk Digital ini dari microsite ini?', function () {
+        showModal('Lepas produk ini dari microsite? Produk tetap tersimpan di Toko dan microsite lain.', function () {
             const urls = getUrlsDataset();
             const appearanceId = urls.appearanceId;
+            const localeMatch = window.location.pathname.match(/^\/(id|en)(\/|$)/);
+            const fallbackBase = (localeMatch ? '/' + localeMatch[1] : '') + '/admin/elements/digital-product';
+            let baseDeleteUrl = urls.routeDpDelete || fallbackBase;
 
-            fetch('/admin/elements/digital-product/' + id + (appearanceId ? '?appearance_id=' + appearanceId : ''), {
+            if (/^https?:\/\//i.test(baseDeleteUrl)) {
+                try {
+                    const parsed = new URL(baseDeleteUrl);
+                    baseDeleteUrl = parsed.pathname + parsed.search;
+                } catch (_) {
+                    baseDeleteUrl = fallbackBase;
+                }
+            }
+
+            const cleanBaseUrl = baseDeleteUrl.replace(/\/+$/, '');
+            const query = appearanceId ? '?appearance_id=' + encodeURIComponent(appearanceId) : '';
+
+            fetch(cleanBaseUrl + '/' + encodeURIComponent(id) + query, {
                 method: 'DELETE',
                 headers: {
                     'X-CSRF-TOKEN': getCsrfToken(),
+                    'Accept': 'application/json',
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    appearance_id: appearanceId
+                    appearance_id: appearanceId ? parseInt(appearanceId, 10) : null
                 })
-            }).then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        const block = document.querySelector(`.draggable-element-block[data-db-id="${id}"][data-element-type="digital_product"]`);
-                        if (block) block.remove();
+            }).then(async res => {
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.success) {
+                    const block = document.querySelector(`.draggable-element-block[data-db-id="${id}"][data-element-type="digital_product"]`);
+                    if (block) block.remove();
 
-                        const liveEl = document.getElementById('live_digitalproduct_' + id);
-                        if (liveEl) liveEl.remove();
+                    const liveEl = document.getElementById('live_digitalproduct_' + id);
+                    if (liveEl) liveEl.remove();
 
-                        if (typeof window.syncPhonePreviewOrder === 'function') window.syncPhonePreviewOrder();
-                        if (typeof window.saveElementsOrder === 'function') window.saveElementsOrder();
-                        if (typeof window.showSuccessToast === 'function') {
-                            window.showSuccessToast(data.message || 'Produk berhasil dihapus dari microsite ini!');
-                        }
-                    } else {
-                        alert(data.message || 'Gagal menghapus produk dari microsite.');
+                    if (typeof window.syncPhonePreviewOrder === 'function') window.syncPhonePreviewOrder();
+                    if (typeof window.saveElementsOrder === 'function') window.saveElementsOrder();
+                    syncLocalTokoStateAfterUnlink(id);
+                    if (typeof window.showSuccessToast === 'function') {
+                        window.showSuccessToast(data.message || 'Produk berhasil dilepas dari microsite ini!');
                     }
-                }).catch(err => {
-                    console.error(err);
-                    alert('Terjadi kesalahan jaringan.');
-                });
+                } else {
+                    alert(data.message || `Gagal melepas produk dari microsite (HTTP ${res.status}).`);
+                }
+            }).catch(err => {
+                console.error(err);
+                alert('Terjadi kesalahan jaringan.');
+            });
         });
+    }
+
+    function syncLocalTokoStateAfterUnlink(productId) {
+        const numericId = parseInt(productId, 10);
+        removeProductFromBlocksOrderDataset(numericId);
+        decrementTokoProductMicrositeCount(numericId);
+
+        if (window.MicrositeBuilder && typeof window.MicrositeBuilder.syncTokoProductList === 'function') {
+            window.MicrositeBuilder.syncTokoProductList();
+        }
+    }
+
+    function removeProductFromBlocksOrderDataset(numericId) {
+        const urlsEl = document.getElementById('micrositeEditorUrls');
+        if (!urlsEl || !urlsEl.dataset.appearanceBlocksOrder) return;
+
+        const targetKey = 'digitalproduct_' + numericId;
+        urlsEl.dataset.appearanceBlocksOrder = urlsEl.dataset.appearanceBlocksOrder
+            .split(',')
+            .map(item => item.trim())
+            .filter(item => item && item !== targetKey)
+            .join(',');
+    }
+
+    function decrementTokoProductMicrositeCount(numericId) {
+        if (!Array.isArray(window._tokoProducts)) return;
+
+        const matched = window._tokoProducts.find(product => parseInt(product.id, 10) === numericId);
+        if (matched) {
+            matched.microsite_count = Math.max(0, (parseInt(matched.microsite_count ?? 0, 10) || 0) - 1);
+        }
     }
 
     // ==========================================
@@ -1273,6 +1321,16 @@
             const parts = elementId.split('_');
             let elementType = parts[0].replace('Block', '');
             const dbId = parts[1];
+            const payload = {
+                element_type: elementType,
+                element_id: parseInt(dbId, 10),
+                is_active: isActive
+            };
+
+            const urls = getUrlsDataset();
+            if (urls && urls.appearanceId) {
+                payload.appearance_id = parseInt(urls.appearanceId, 10);
+            }
 
             fetch('/admin/elements/toggle-visibility', {
                 method: 'POST',
@@ -1280,11 +1338,7 @@
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': getCsrfToken()
                 },
-                body: JSON.stringify({
-                    element_type: elementType,
-                    element_id: parseInt(dbId),
-                    is_active: isActive
-                })
+                body: JSON.stringify(payload)
             }).then(async response => {
                 if (!response.ok) {
                     console.error('Failed to save visibility:', await response.text());

@@ -23,6 +23,8 @@
              data-updated="{{ $link->updated_at->format('d M Y, H:i') }}"
              data-slug="{{ $link->slug }}"
              data-has-password="{{ $link->hasPassword() ? '1' : '0' }}"
+             data-password-recoverable="{{ $link->getPlaintextPassword() !== null ? '1' : '0' }}"
+             data-password="{{ $link->getPlaintextPassword() ?? '' }}"
              data-expires="{{ $link->expires_at ? $link->expires_at->format('Y-m-d\TH:i') : '' }}"
         >
             <!-- Mobile Link Icon -->
@@ -54,12 +56,35 @@
                 <button type="button" class="btn-detail-text sl-btn--detail">{{ __('shortlink.detail') }}</button>
                 <a href="{{ route('admin.shortlinks.analytics', $link) }}" class="btn-icon" title="Analytics"><i class="fas fa-chart-bar"></i></a>
                 <button type="button" class="btn-icon sl-btn--copy" onclick="copySlugToClipboard('{{ url('/' . $link->slug) }}', this)" title="Copy Link"><i class="fas fa-copy"></i></button>
+                <button type="button" class="btn-icon btn-icon--danger sl-btn--delete" title="{{ __('shortlink.delete_link') }}" aria-label="{{ __('shortlink.delete_link') }}"><i class="fas fa-trash-alt"></i></button>
             </div>
 
             <!-- Mobile Actions -->
             <div class="mobile-only-actions">
                 <button type="button" class="mobile-action-circle-btn sl-btn--edit-direct" title="Edit" aria-label="Edit"><i class="fas fa-pencil-alt"></i></button>
-                <button type="button" class="mobile-action-circle-btn sl-btn--detail" title="Detail" aria-label="Detail"><i class="fas fa-ellipsis-h"></i></button>
+                <button type="button"
+                        id="sl-menu-trigger-{{ $link->id }}"
+                        class="mobile-action-circle-btn sl-mobile-menu-trigger"
+                        popovertarget="sl-mobile-menu-{{ $link->id }}"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        title="{{ __('shortlink.actions_label') }}"
+                        aria-label="{{ __('shortlink.actions_label') }}">
+                    <i class="fas fa-ellipsis-h" aria-hidden="true"></i>
+                </button>
+                <div id="sl-mobile-menu-{{ $link->id }}" class="sl-mobile-menu" popover="auto">
+                    <div focusgroup="menu nomemory" aria-labelledby="sl-menu-trigger-{{ $link->id }}">
+                        <button type="button" class="sl-mobile-menu-item sl-btn--detail">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                            <span>{{ __('shortlink.detail') }}</span>
+                        </button>
+                        <hr aria-hidden="true" class="sl-mobile-menu-sep">
+                        <button type="button" class="sl-mobile-menu-item sl-mobile-menu-item--danger sl-btn--delete">
+                            <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                            <span>{{ __('shortlink.delete') }}</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
         @empty
@@ -70,6 +95,7 @@
         @endforelse
     </div>
     
+    @if ($shortlinks->hasPages())
     <div id="shortlinksPaginationContainer" style="display: flex; justify-content: center; margin-top: 30px; width: 100%;">
         <div class="sl-pagination-container">
             @php
@@ -93,4 +119,5 @@
             @endif
         </div>
     </div>
+    @endif
 </div>

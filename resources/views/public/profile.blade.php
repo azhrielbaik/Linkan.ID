@@ -590,7 +590,7 @@
                     $media = $block['media'];
                 @endphp
                 <div class="dp-wrapper" style="width: 50%; padding: 0 10px; box-sizing: border-box;">
-                    <x-microsite.digital-product-view :product="$productData" :media="$media" />
+                    <x-microsite.digital-product-view :product="$productData" :media="$media" :microsite-alias="$appearance->alias" />
                 </div>
             @endif
         @endforeach

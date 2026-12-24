@@ -7,10 +7,13 @@
                     ? 'Rp ' . number_format($digitalProduct->price, 0, ',', '.') 
                     : 'Mulai dari Rp ' . number_format($digitalProduct->price_min, 0, ',', '.');
     $deliverableText = $digitalProduct->deliverable_type === 'upload' ? 'File Upload' : 'Tautan Akses';
-    $stockLabel = ! $digitalProduct->hasStockLimit()
-        ? __('microsite.unlimited')
-        : ($digitalProduct->isOutOfStock() ? __('microsite.out_of_stock') : $digitalProduct->quantity.' pcs');
-    $stockColor = $digitalProduct->isOutOfStock() ? '#dc2626' : '#0f172a';
+    $hasStockLimit = $digitalProduct->hasStockLimit();
+    $stockQty = $hasStockLimit ? max(0, (int) ($digitalProduct->quantity ?? 0)) : null;
+    $stockStatus = ! $hasStockLimit ? 'unlimited' : ($stockQty <= 0 ? 'out_of_stock' : ($stockQty <= 5 ? 'low_stock' : 'in_stock'));
+    $stockLabel = ! $hasStockLimit
+        ? '∞ Tak Terbatas'
+        : ($digitalProduct->isOutOfStock() ? __('microsite.out_of_stock') : ($stockQty <= 5 ? "Menipis: {$stockQty} pcs" : "Stok: {$stockQty} pcs"));
+    $stockColor = $digitalProduct->isOutOfStock() ? '#dc2626' : ($hasStockLimit && $stockQty <= 5 ? '#d97706' : '#0f172a');
 @endphp
 <div id="{{ $elementId }}" class="draggable-element-block {{ $isActive ? '' : 'block-inactive' }}" data-element-type="digital_product" data-db-id="{{ $digitalProduct->id }}">
     <div class="block-item-card js-toggle-edit-form" data-type="DigitalProduct" data-target-id="{{ $elementId }}">
@@ -19,8 +22,20 @@
             <i class="fas fa-box" style="color: #F97316;"></i>
         </div>
         <div class="block-item-content">
-            <div class="block-item-title-wrapper">
+            <div class="block-item-title-wrapper" style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
                 <span>Produk Digital: {{ $digitalProduct->title }}</span>
+                <button type="button"
+                        class="stock-badge-live is-{{ $stockStatus }} js-stop-propagation"
+                        style="cursor: pointer;"
+                        data-stock-adjust-id="{{ $digitalProduct->id }}"
+                        data-stock-badge-id="{{ $digitalProduct->id }}"
+                        data-stock-status="{{ $stockStatus }}"
+                        data-product-title="{{ $digitalProduct->title }}"
+                        data-has-quantity-limit="{{ $hasStockLimit ? '1' : '0' }}"
+                        data-quantity="{{ $hasStockLimit ? $stockQty : '' }}"
+                        title="Klik untuk atur stok">
+                    {{ $stockLabel }}
+                </button>
             </div>
         </div>
         <div class="block-item-actions js-stop-propagation" >
@@ -31,8 +46,8 @@
                     <span class="toggle-slider"></span>
                 </label>
             </div>
-            <button type="button" class="btn-element-action btn-delete-icon" onclick="deleteDynamicDigitalProduct({{ $digitalProduct->id }})" title="Hapus dari Microsite">
-                <i class="fas fa-trash-alt"></i>
+            <button type="button" class="btn-element-action btn-delete-icon" onclick="deleteDynamicDigitalProduct({{ $digitalProduct->id }})" title="Lepas dari Microsite" aria-label="Lepas dari Microsite">
+                <i class="fas fa-unlink" aria-hidden="true"></i>
             </button>
             <button type="button" data-type="DigitalProduct" data-target-id="{{ $elementId }}" class="btn-edit-block js-toggle-edit-form">
                 <i class="fas fa-pen" class="btn-edit-icon"></i> <span id="btnText_{{ $elementId }}">Detail</span>

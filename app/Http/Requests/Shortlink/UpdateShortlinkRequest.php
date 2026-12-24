@@ -43,6 +43,7 @@ class UpdateShortlinkRequest extends FormRequest
                 },
             ],
             'password' => 'nullable|string|max:128',
+            'password_section_submitted' => 'nullable|boolean',
             'remove_password' => 'nullable|boolean',
             'expires_at' => 'nullable|date',
         ];

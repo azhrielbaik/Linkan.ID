@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 
 class Shortlink extends Model
@@ -75,6 +77,24 @@ class Shortlink extends Model
         return $this->hasPassword() && password_get_info($this->password)['algo'] !== null;
     }
 
+    public function getPlaintextPassword(): ?string
+    {
+        if (! $this->hasPassword() || $this->isPasswordHashed()) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($this->password);
+        } catch (DecryptException) {
+            return null;
+        }
+    }
+
+    public function isPasswordEncrypted(): bool
+    {
+        return $this->getPlaintextPassword() !== null;
+    }
+
     public function matchesPassword(string $input): bool
     {
         if (! $this->hasPassword()) {
@@ -83,6 +103,11 @@ class Shortlink extends Model
 
         if ($this->isPasswordHashed()) {
             return Hash::check($input, $this->password);
+        }
+
+        $decrypted = $this->getPlaintextPassword();
+        if ($decrypted !== null) {
+            return hash_equals($decrypted, $input);
         }
 
         return hash_equals($this->password, $input);

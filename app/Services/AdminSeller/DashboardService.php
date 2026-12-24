@@ -69,11 +69,8 @@ class DashboardService
         // Appeal Data
         $appealData = $this->getAppealData($user);
 
-        // Recent Products for Continue Watching equivalent
-        $recentProducts = DigitalProduct::where('user_id', $user->id)
-            ->latest()
-            ->limit(3)
-            ->get();
+        // Platform Admin Notices (pengumuman, penahanan dana/sengketa, payout ditolak/ditahan, moderasi produk, suspensi, banding)
+        $platformNotices = $this->buildPlatformNotices($user, $announcements, $appealData['appeals'] ?? collect());
 
         // Recent Transactions for "Your Lesson" table equivalent
         $recentTransactions = DB::table('transactions')
@@ -98,10 +95,10 @@ class DashboardService
             'totalEarnings' => $totalEarnings,
             'appearance' => $appearance,
             'announcements' => $announcements,
-            'recentProducts' => $recentProducts,
+            'platformNotices' => $platformNotices,
             'recentTransactions' => $recentTransactions,
             'recentActivities' => $recentActivities,
-        ], $appealData);
+        ], collect($appealData)->except('appeals')->all());
     }
 
     /**
@@ -141,6 +138,7 @@ class DashboardService
         }
 
         return [
+            'appeals' => $appeals,
             'activeAppeal' => $activeAppeal,
             'totalAppealsCount' => $totalAppealsCount,
             'maxAppeals' => $maxAppeals,
@@ -149,6 +147,258 @@ class DashboardService
             'cooldownUntil' => $cooldownUntil,
             'remainingCooldownText' => $remainingCooldownText,
         ];
+    }
+
+    /**
+     * Aggregate clickable notices originating from Platform Admin for the seller dashboard.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function buildPlatformNotices(User $user, $announcements, $appeals): array
+    {
+        $notices = array_merge(
+            array_filter([$this->buildSuspensionNotice($user)]),
+            $this->buildDisputeNotices($user),
+            $this->buildPayoutNotices($user),
+            $this->buildModerationNotices($user),
+            $this->buildAppealNotices($appeals),
+            $this->buildAnnouncementNotices($announcements),
+        );
+
+        usort($notices, function (array $a, array $b) {
+            if ($a['priority'] !== $b['priority']) {
+                return $a['priority'] <=> $b['priority'];
+            }
+
+            return $b['timestamp'] <=> $a['timestamp'];
+        });
+
+        return array_slice($notices, 0, 6);
+    }
+
+    private function buildSuspensionNotice(User $user): ?array
+    {
+        if (! $user->isSuspended()) {
+            return null;
+        }
+
+        $untilText = $user->suspended_until
+            ? 'hingga '.$user->suspended_until->format('d M Y, H:i')
+            : 'hingga pemberitahuan lebih lanjut';
+        $reason = $user->suspend_reason ?: 'Pelanggaran ketentuan platform.';
+
+        return [
+            'id' => 'suspension_active',
+            'category' => 'Penangguhan Akun',
+            'severity' => 'danger',
+            'priority' => 1,
+            'icon' => 'fas fa-ban',
+            'title' => 'Akun Anda Sedang Ditangguhkan',
+            'summary' => "Penangguhan berlaku {$untilText}. Alasan: {$reason}",
+            'full_message' => "Akun Anda saat ini ditangguhkan oleh Admin Platform {$untilText}.\n\nAlasan: {$reason}\n\nAnda dapat mengajukan banding melalui banner penangguhan di bagian atas dashboard.",
+            'meta' => $user->suspended_until ? 'Berakhir: '.$user->suspended_until->format('d M Y, H:i') : 'Status: Penangguhan Aktif',
+            'time_ago' => 'Saat ini',
+            'timestamp' => now()->timestamp,
+            'action_label' => 'Ajukan Banding',
+            'action_url' => '#suspension-banner',
+        ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildDisputeNotices(User $user): array
+    {
+        $disputes = \App\Models\Dispute::where('seller_id', $user->id)
+            ->orderByDesc('created_at')
+            ->limit(5)
+            ->get();
+
+        $notices = [];
+        foreach ($disputes as $dispute) {
+            $isActiveHold = in_array($dispute->status, ['pending', 'under_review'], true);
+            $amountFormatted = 'Rp '.number_format((float) $dispute->amount, 0, ',', '.');
+            $createdAt = \Carbon\Carbon::parse($dispute->created_at);
+
+            $notesBlock = $dispute->admin_notes ? "\n\nCatatan Admin: {$dispute->admin_notes}" : '';
+            $title = $isActiveHold
+                ? "Penahanan Dana / Sengketa ({$dispute->dispute_code})"
+                : "Keputusan Sengketa ({$dispute->dispute_code})";
+
+            $summary = $isActiveHold
+                ? "Dana {$amountFormatted} terkait pesanan {$dispute->order_id} sedang ditinjau ({$dispute->reason_label})."
+                : "Status: {$dispute->status_label} untuk pesanan {$dispute->order_id} ({$amountFormatted}).";
+
+            $notices[] = [
+                'id' => 'dispute_'.$dispute->id,
+                'category' => $isActiveHold ? 'Penahanan Dana' : 'Sengketa',
+                'severity' => $isActiveHold ? 'danger' : ($dispute->status === 'resolved_refunded' ? 'warning' : 'success'),
+                'priority' => $isActiveHold ? 1 : 3,
+                'icon' => $isActiveHold ? 'fas fa-hand-holding-dollar' : 'fas fa-scale-balanced',
+                'title' => $title,
+                'summary' => $summary,
+                'full_message' => "{$summary}\n\nAlasan: {$dispute->reason_label}\nStatus: {$dispute->status_label}\nPesanan: {$dispute->order_id}\nNominal: {$amountFormatted}{$notesBlock}",
+                'meta' => "Order: {$dispute->order_id} • {$amountFormatted}",
+                'time_ago' => $createdAt->diffForHumans(),
+                'timestamp' => $createdAt->timestamp,
+                'action_label' => 'Lihat Pesanan',
+                'action_url' => route('admin.orders'),
+            ];
+        }
+
+        return $notices;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildPayoutNotices(User $user): array
+    {
+        $payouts = \App\Models\PayoutTransaction::where('user_id', $user->id)
+            ->whereIn('status', ['rejected', 'failed', 'hold', 'on_hold'])
+            ->orderByDesc('updated_at')
+            ->limit(5)
+            ->get();
+
+        $notices = [];
+        foreach ($payouts as $payout) {
+            $isHold = in_array($payout->status, ['hold', 'on_hold'], true);
+            $amountFormatted = 'Rp '.number_format((float) $payout->amount, 0, ',', '.');
+            $updatedAt = \Carbon\Carbon::parse($payout->updated_at);
+            $reason = $payout->rejection_reason ?: 'Tidak ada catatan tambahan dari Admin Platform.';
+
+            $notices[] = [
+                'id' => 'payout_notice_'.$payout->id,
+                'category' => $isHold ? 'Penahanan Dana' : 'Penarikan Dana',
+                'severity' => 'danger',
+                'priority' => $isHold ? 1 : 2,
+                'icon' => 'fas fa-wallet',
+                'title' => $isHold ? "Penarikan Dana Ditahan ({$amountFormatted})" : "Penarikan Dana Ditolak ({$amountFormatted})",
+                'summary' => "Alasan: {$reason}",
+                'full_message' => ($isHold ? 'Permintaan penarikan dana Anda sedang ditahan oleh Admin Platform.' : 'Permintaan penarikan dana Anda ditolak oleh Admin Platform dan saldo telah dikembalikan.')."\n\nNominal: {$amountFormatted}\nAlasan: {$reason}",
+                'meta' => "Payout #{$payout->id} • {$amountFormatted}",
+                'time_ago' => $updatedAt->diffForHumans(),
+                'timestamp' => $updatedAt->timestamp,
+                'action_label' => 'Riwayat Payout',
+                'action_url' => route('admin.payout.history'),
+            ];
+        }
+
+        return $notices;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildModerationNotices(User $user): array
+    {
+        $products = DigitalProduct::where('user_id', $user->id)
+            ->where(function ($query) {
+                $query->where('verification_status', 'rejected')
+                    ->orWhereNotNull('takedown_at');
+            })
+            ->orderByDesc('updated_at')
+            ->limit(5)
+            ->get();
+
+        $notices = [];
+        foreach ($products as $product) {
+            $isTakedown = $product->takedown_at !== null;
+            $reason = ($isTakedown ? $product->takedown_reason : $product->rejection_reason)
+                ?: 'Silakan periksa kembali kelengkapan dan kepatuhan produk Anda.';
+            $updatedAt = \Carbon\Carbon::parse($product->takedown_at ?? $product->updated_at);
+
+            $notices[] = [
+                'id' => 'moderation_'.$product->id,
+                'category' => 'Moderasi Produk',
+                'severity' => 'warning',
+                'priority' => 2,
+                'icon' => 'fas fa-shield-exclamation',
+                'title' => $isTakedown ? "Produk Ditakedown: {$product->title}" : "Produk Ditolak: {$product->title}",
+                'summary' => "Alasan: {$reason}",
+                'full_message' => ($isTakedown ? 'Produk Anda dinonaktifkan sementara oleh Admin Platform.' : 'Pengajuan produk Anda ditolak oleh Admin Platform.')."\n\nProduk: {$product->title}\nAlasan: {$reason}",
+                'meta' => "Produk #{$product->id}",
+                'time_ago' => $updatedAt->diffForHumans(),
+                'timestamp' => $updatedAt->timestamp,
+                'action_label' => 'Periksa Produk',
+                'action_url' => route('admin.digital-products.edit', $product->id),
+            ];
+        }
+
+        return $notices;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildAppealNotices($appeals): array
+    {
+        $notices = [];
+        foreach ($appeals->whereIn('status', ['approved', 'rejected'])->sortByDesc('updated_at')->take(3) as $appeal) {
+            $isApproved = $appeal->status === 'approved';
+            $resolvedAt = \Carbon\Carbon::parse($appeal->resolved_at ?? $appeal->updated_at);
+            $notes = $appeal->admin_notes ? "\n\nCatatan Admin: {$appeal->admin_notes}" : '';
+
+            $notices[] = [
+                'id' => 'appeal_notice_'.$appeal->id,
+                'category' => 'Keputusan Banding',
+                'severity' => $isApproved ? 'success' : 'danger',
+                'priority' => 2,
+                'icon' => 'fas fa-gavel',
+                'title' => $isApproved ? 'Banding Akun Disetujui' : 'Banding Akun Ditolak',
+                'summary' => $isApproved
+                    ? 'Akun Anda telah dipulihkan oleh Admin Platform.'
+                    : 'Permohonan banding akun Anda ditolak oleh Admin Platform.',
+                'full_message' => ($isApproved
+                    ? 'Permohonan banding Anda telah disetujui dan akun Anda kembali aktif.'
+                    : 'Permohonan banding Anda belum dapat disetujui oleh Admin Platform.').$notes,
+                'meta' => 'Status: '.($isApproved ? 'Disetujui' : 'Ditolak'),
+                'time_ago' => $resolvedAt->diffForHumans(),
+                'timestamp' => $resolvedAt->timestamp,
+                'action_label' => null,
+                'action_url' => null,
+            ];
+        }
+
+        return $notices;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildAnnouncementNotices($announcements): array
+    {
+        $notices = [];
+        foreach ($announcements->take(5) as $ann) {
+            $severity = in_array($ann->type, ['danger', 'warning', 'success', 'info'], true)
+                ? $ann->type
+                : 'info';
+            $icon = match ($severity) {
+                'danger' => 'fas fa-bullhorn',
+                'warning' => 'fas fa-triangle-exclamation',
+                'success' => 'fas fa-circle-check',
+                default => 'fas fa-circle-info',
+            };
+            $createdAt = \Carbon\Carbon::parse($ann->created_at);
+
+            $notices[] = [
+                'id' => 'announcement_'.$ann->id,
+                'category' => 'Pengumuman',
+                'severity' => $severity,
+                'priority' => $severity === 'danger' ? 2 : 4,
+                'icon' => $icon,
+                'title' => $ann->title,
+                'summary' => $ann->message,
+                'full_message' => $ann->message,
+                'meta' => 'Dari: Admin Platform',
+                'time_ago' => $createdAt->diffForHumans(),
+                'timestamp' => $createdAt->timestamp,
+                'action_label' => null,
+                'action_url' => null,
+            ];
+        }
+
+        return $notices;
     }
 
     /**
@@ -376,8 +626,8 @@ class DashboardService
                 : 'Belum terpasang di microsite';
 
             $targetUrl = $firstAppearanceId
-                ? route('admin.microsites.index', ['mode' => 'edit', 'id' => $firstAppearanceId])
-                : route('admin.digital-products.index');
+                ? route('admin.microsites.index', ['mode' => 'edit', 'id' => $firstAppearanceId, 'adjust_stock' => $product->id])
+                : route('admin.digital-products.index', ['adjust_stock' => $product->id]);
 
             $notifications[] = [
                 'id' => 'oos_'.$product->id,

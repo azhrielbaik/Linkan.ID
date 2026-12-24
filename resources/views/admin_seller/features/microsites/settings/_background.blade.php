@@ -45,6 +45,8 @@
                                         'pink candy.webp'           => 'Pink Candy',
                                         'playstation abstract.webp' => 'PS Abstract',
                                         'sunset.webp'               => 'Sunset',
+                                        'warm studio.webp'          => 'Warm Studio',
+                                        'mint breeze.webp'          => 'Mint Breeze',
                                     ];
                                 $currentBgImage = ($appearance && $appearance->background_type === 'image')
                                     ? $appearance->background_color

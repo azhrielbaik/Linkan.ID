@@ -323,6 +323,7 @@ class MicrositeElementManager
             $appearance = Appearance::where('id', $appearanceId)->where('user_id', $userId)->first();
             if ($appearance) {
                 $appearance->removeBlock('digitalproduct_'.$product->id);
+                $appearance->detachDigitalProductPivot($product->id);
             }
         }
 
@@ -359,4 +360,3 @@ class MicrositeElementManager
         return true;
     }
 }
-

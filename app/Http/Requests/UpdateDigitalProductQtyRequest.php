@@ -25,6 +25,7 @@ class UpdateDigitalProductQtyRequest extends FormRequest
             'product_id' => 'required|integer',
             'qty' => 'required|integer|min:1',
             'price' => 'nullable|numeric|min:0',
+            'from' => 'nullable|string|max:150',
         ];
     }
 }

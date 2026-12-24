@@ -66,6 +66,13 @@ class CheckoutController extends Controller
             session()->put("cart.price.{$request->product_id}", $request->price);
         }
 
+        if ($request->filled('from')) {
+            $validAlias = $this->resolveValidMicrositeAlias((string) $request->input('from'), $product);
+            if ($validAlias) {
+                session()->put("cart.from.{$product->id}", $validAlias);
+            }
+        }
+
         return response()->json(['status' => 'success']);
     }
 
@@ -79,18 +86,7 @@ class CheckoutController extends Controller
             $transaction = Transaction::where('order_id', $orderId)->first();
         }
 
-        $appearances = Appearance::where('user_id', $product->user_id)->get();
-        $micrositeAlias = null;
-        foreach ($appearances as $appearance) {
-            if (in_array((int) $product->id, $appearance->getDigitalProductIds(), true)) {
-                $micrositeAlias = $appearance->alias;
-                break;
-            }
-        }
-        if (! $micrositeAlias) {
-            $firstAppearance = Appearance::where('user_id', $product->user_id)->first();
-            $micrositeAlias = $firstAppearance ? $firstAppearance->alias : ($product->user->username ?? '');
-        }
+        $micrositeAlias = $this->resolveBackToHomeAlias($request, $product);
         $micrositeUrl = route('public.profile', ['username' => $micrositeAlias]);
 
         return view('public.checkout-success', compact('product', 'transaction', 'micrositeUrl'));
@@ -126,6 +122,14 @@ class CheckoutController extends Controller
         $qty = $request->isMethod('post')
             ? (int) $request->qty
             : (int) session("cart.qty.$id", 1);
+
+        $sourceMicrosite = $this->resolveValidMicrositeAlias(
+            $request->query('from', $request->input('from', session("cart.from.{$product->id}"))),
+            $product
+        );
+        if ($sourceMicrosite) {
+            session()->put("cart.from.{$product->id}", $sourceMicrosite);
+        }
 
         if (! $product->hasEnoughStock($qty)) {
             if ($request->isMethod('get') && ! $product->isOutOfStock() && $product->hasStockLimit()) {
@@ -203,6 +207,7 @@ class CheckoutController extends Controller
                 'savedQty' => $qty,
                 'itemPrice' => $itemPrice,
                 'orderId' => $orderId,
+                'sourceMicrosite' => $sourceMicrosite,
                 'isCheckoutDisabled' => $isCheckoutDisabled,
                 'disableCheckoutMessage' => $disableCheckoutMessage,
             ]);
@@ -214,6 +219,7 @@ class CheckoutController extends Controller
             'savedQty' => $qty,
             'itemPrice' => $itemPrice,
             'orderId' => $orderId,
+            'sourceMicrosite' => $sourceMicrosite,
             'isCheckoutDisabled' => $isCheckoutDisabled,
             'disableCheckoutMessage' => $disableCheckoutMessage,
         ]);
@@ -288,5 +294,65 @@ class CheckoutController extends Controller
             'message' => 'Transaction stored & email sent',
             'redirect' => $redirectUrl,
         ]);
+    }
+
+    private function resolveBackToHomeAlias(Request $request, DigitalProduct $product): string
+    {
+        $candidates = [
+            $request->query('from'),
+            session("cart.from.{$product->id}"),
+        ];
+
+        foreach ($candidates as $candidate) {
+            $validAlias = $this->resolveValidMicrositeAlias($candidate, $product);
+            if ($validAlias) {
+                return $validAlias;
+            }
+        }
+
+        $attachedAppearance = $product->appearances()
+            ->where('appearances.user_id', $product->user_id)
+            ->first();
+        if ($attachedAppearance) {
+            return $attachedAppearance->alias;
+        }
+
+        $appearances = Appearance::where('user_id', $product->user_id)->get();
+        foreach ($appearances as $appearance) {
+            if (in_array((int) $product->id, $appearance->getDigitalProductIds(), true)) {
+                return $appearance->alias;
+            }
+        }
+
+        $firstAppearance = $appearances->first();
+
+        return $firstAppearance ? $firstAppearance->alias : ($product->user->username ?? '');
+    }
+
+    private function resolveValidMicrositeAlias(mixed $candidateAlias, DigitalProduct $product): ?string
+    {
+        if (! is_string($candidateAlias)) {
+            return null;
+        }
+
+        $alias = trim($candidateAlias);
+        if ($alias === '') {
+            return null;
+        }
+
+        $appearance = Appearance::where('user_id', $product->user_id)
+            ->where('alias', $alias)
+            ->first();
+
+        if (! $appearance) {
+            return null;
+        }
+
+        $isAttached = $appearance->digitalProducts()
+            ->where('digital_products.id', $product->id)
+            ->exists()
+            || in_array((int) $product->id, $appearance->getDigitalProductIds(), true);
+
+        return $isAttached ? $appearance->alias : null;
     }
 }

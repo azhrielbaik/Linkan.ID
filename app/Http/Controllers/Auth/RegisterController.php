@@ -40,13 +40,16 @@ class RegisterController extends Controller
             'role' => 'admin_seller',
         ];
 
-        // Jika ada data dari Google, tambahkan google_id
-        if ($request->has('google_id')) {
+        $hasGoogleId = $request->filled('google_id');
+        if ($hasGoogleId) {
             $userData['google_id'] = $request->google_id;
         }
 
-        $newUser = DB::transaction(function () use ($userData) {
+        $newUser = DB::transaction(function () use ($userData, $hasGoogleId) {
             $user = User::create($userData);
+            if ($hasGoogleId) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
 
             // Catat Log Registrasi Pengguna Baru
             ActivityLogger::log(

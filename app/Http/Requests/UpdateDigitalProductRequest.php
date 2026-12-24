@@ -24,13 +24,20 @@ class UpdateDigitalProductRequest extends FormRequest
                     $fail('Deskripsi produk tidak boleh lebih dari 250 kata.');
                 }
             }],
-            'platform_type' => 'required|string|in:upload,dropbox,gdrive,other',
-            'platform_url' => 'nullable|url|max:255|required_if:platform_type,dropbox,gdrive,other',
-            'platform_file' => 'nullable|file|mimes:pdf,zip,rar',
+            'platform_type' => 'required|string|in:upload,other',
+            'platform_url' => 'nullable|url|max:255|required_if:platform_type,other',
+            'platform_file' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png,zip,rar|max:51200',
+            'uploaded_deliverable_path' => 'nullable|string|max:500',
             'price_raw' => 'required|numeric',
             'sale_price_raw' => 'nullable|numeric',
+            'pricing_type' => 'nullable|string|in:fixed,pwyw',
+            'price_min_raw' => 'nullable|numeric|min:0',
+            'price_max_raw' => 'nullable|numeric|min:0',
+            'is_scheduled' => 'nullable|boolean',
+            'start_time' => 'nullable|date',
+            'end_time' => 'nullable|date',
             'has_quantity_limit' => 'nullable|boolean',
-            'quantity' => 'nullable|integer|min:1',
+            'quantity' => 'nullable|integer|min:0',
             'button_text' => 'required|string|max:50',
         ];
     }

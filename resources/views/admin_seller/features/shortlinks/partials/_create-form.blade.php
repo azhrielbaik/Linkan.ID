@@ -32,7 +32,7 @@
                 <label>{{ __('shortlink.slug_label') }}</label>
                 <div class="slug-wrapper">
                     <div class="slug-prefix"><i class="fas fa-link"></i> Linkan.id/</div>
-                    <input type="text" name="slug" id="slug" placeholder="custom-slug" required value="{{ old('slug') }}">
+                    <input type="text" name="slug" id="slug" placeholder="custom-slug" required value="{{ old('slug') }}" data-no-space="true" pattern="^\S+$" autocapitalize="none" autocorrect="off" spellcheck="false" title="Slug tidak boleh mengandung spasi">
                     <button type="button" onclick="generateRandomSlug()" class="btn-random-slug"><i class="fas fa-random"></i></button>
                 </div>
                 <div class="card-subtitle" style="margin-top: 6px;">{{ __('shortlink.slug_hint') }}</div>

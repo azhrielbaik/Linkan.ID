@@ -87,5 +87,10 @@ return [
     'expired_title' => 'Tautan Kadaluwarsa',
     'expired_desc' => 'Tautan pendek :url sudah melewati batas waktu akses dan tidak dapat dibuka lagi.',
     'expired_at_label' => 'Berakhir pada',
+    'delete' => 'Hapus',
+    'delete_link' => 'Hapus Tautan',
+    'delete_confirm_title' => 'Hapus tautan ini?',
+    'delete_confirm_desc' => 'Tautan :url beserta seluruh statistik kliknya akan dihapus permanen dan tidak dapat dipulihkan.',
+    'delete_confirm_btn' => 'Ya, Hapus',
     'filter_oldest' => 'Terlama',
 ];

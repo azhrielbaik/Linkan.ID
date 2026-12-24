@@ -113,6 +113,13 @@
                         <a href="#" id="panel-url" target="_blank" class="panel-link-text"></a>
                     </div>
                 </div>
+
+                <div class="sl-panel-danger-zone">
+                    <button type="button" id="panel-btn-delete" class="sl-panel-delete-btn">
+                        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                        <span>{{ __('shortlink.delete_link') }}</span>
+                    </button>
+                </div>
             </div>
             
             <a href="#" id="panel-url" class="hidden-link"></a>
@@ -128,7 +135,7 @@
 
             <div class="form-group mt-16">
                 <label class="panel-form-label">{{ __('shortlink.edit_slug_label') }}</label>
-                <input type="text" name="slug" id="panel-input-slug" required class="panel-form-input">
+                <input type="text" name="slug" id="panel-input-slug" required class="panel-form-input" data-no-space="true" pattern="^\S+$" autocapitalize="none" autocorrect="off" spellcheck="false" title="Slug tidak boleh mengandung spasi">
             </div>
 
             <div class="panel-form-actions">
@@ -139,16 +146,21 @@
 
         <div id="panel-password-section" class="panel-content-section">
             <h4 class="section-title panel-edit-title">{{ __('shortlink.set_password_title') }}</h4>
+            <input type="hidden" name="password_section_submitted" id="panel-password-submitted" value="0">
             <div class="form-group">
-                <label class="panel-form-label">{{ __('shortlink.password_label') }}</label>
-                <input type="password" name="password" id="panel-input-password" autocomplete="new-password" maxlength="128" placeholder="{{ __('shortlink.password_placeholder') }}" class="panel-form-input">
+                <div class="panel-form-label-row">
+                    <label for="panel-input-password" class="panel-form-label">{{ __('shortlink.password_label') }}</label>
+                    <button type="button" class="panel-btn-reset" data-reset-target="panel-input-password" title="Reset isian kata sandi" aria-label="Reset isian kata sandi">
+                        <i class="fas fa-rotate-left" aria-hidden="true"></i> Reset
+                    </button>
+                </div>
+                <div class="panel-password-wrap">
+                    <input type="password" name="password" id="panel-input-password" autocomplete="new-password" maxlength="128" placeholder="{{ __('shortlink.password_placeholder') }}" class="panel-form-input panel-password-input">
+                    <button type="button" class="panel-btn-toggle-password" data-toggle-password="panel-input-password" title="Tampilkan kata sandi" aria-label="Tampilkan kata sandi" aria-pressed="false">
+                        <i class="fas fa-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
                 <small id="panel-password-hint" style="display: block; margin-top: 6px; font-size: 12px; color: #64748b;"></small>
-            </div>
-            <div class="form-group" id="panel-remove-password-wrap" style="display: none; margin-top: 12px;">
-                <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #dc2626; font-weight: 600; cursor: pointer;">
-                    <input type="checkbox" name="remove_password" id="panel-remove-password" value="1">
-                    Hapus kunci kata sandi saat ini
-                </label>
             </div>
             <div class="panel-form-actions">
                 <button type="submit" class="preview-btn panel-btn-primary"><i class="fas fa-save icon-mr-8"></i> {{ __('shortlink.save_changes') }}</button>
@@ -159,7 +171,12 @@
         <div id="panel-expires-section" class="panel-content-section">
             <h4 class="section-title panel-edit-title">{{ __('shortlink.expiration') }}</h4>
             <div class="form-group">
-                <label class="panel-form-label">{{ __('shortlink.expiration_label') }}</label>
+                <div class="panel-form-label-row">
+                    <label for="panel-input-expires" class="panel-form-label">{{ __('shortlink.expiration_label') }}</label>
+                    <button type="button" class="panel-btn-reset" data-reset-target="panel-input-expires" title="Reset waktu kedaluwarsa" aria-label="Reset waktu kedaluwarsa">
+                        <i class="fas fa-rotate-left" aria-hidden="true"></i> Reset
+                    </button>
+                </div>
                 <input type="datetime-local" name="expires_at" id="panel-input-expires" class="panel-form-input">
             </div>
             <div class="panel-form-actions">

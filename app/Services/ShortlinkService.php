@@ -9,8 +9,8 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class ShortlinkService
@@ -330,12 +330,20 @@ class ShortlinkService
             ];
 
             $passwordAction = 'unchanged';
-            if (! empty($data['remove_password'])) {
-                $attributes['password'] = null;
-                $passwordAction = 'removed';
-            } elseif (isset($data['password']) && $data['password'] !== '') {
-                $attributes['password'] = Hash::make($data['password']);
-                $passwordAction = 'updated';
+            $passwordSubmitted = ! empty($data['password_section_submitted']);
+            $incomingPassword = isset($data['password']) ? (string) $data['password'] : '';
+
+            if (! empty($data['remove_password']) || ($passwordSubmitted && $incomingPassword === '')) {
+                if ($shortlink->hasPassword()) {
+                    $attributes['password'] = null;
+                    $passwordAction = 'removed';
+                }
+            } elseif ($incomingPassword !== '') {
+                $currentPlaintext = $shortlink->getPlaintextPassword();
+                if ($currentPlaintext === null || ! hash_equals($currentPlaintext, $incomingPassword)) {
+                    $attributes['password'] = Crypt::encryptString($incomingPassword);
+                    $passwordAction = 'updated';
+                }
             }
 
             $shortlink->update($attributes);
@@ -353,6 +361,28 @@ class ShortlinkService
             );
 
             return $shortlink;
+        });
+    }
+
+    public function deleteShortlink(User $user, Shortlink $shortlink): void
+    {
+        DB::transaction(function () use ($shortlink, $user) {
+            $shortlinkId = $shortlink->id;
+            $slug = $shortlink->slug;
+            $destination = $shortlink->destination;
+
+            $shortlink->delete();
+
+            ActivityLogger::log(
+                'delete_shortlink',
+                'Seller '.($user->name ?? 'Seller')." menghapus shortlink: '{$slug}'",
+                [
+                    'shortlink_id' => $shortlinkId,
+                    'slug' => $slug,
+                    'destination' => $destination,
+                ],
+                $user->id ?? null
+            );
         });
     }
 }

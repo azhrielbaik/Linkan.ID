@@ -172,7 +172,7 @@
     </div>
     <div id="customDeleteConfirmModal" class="custom-confirm-modal-overlay">
         <div class="custom-confirm-modal-box">
-            <button class="custom-confirm-close-btn js-close-delete-modal" >
+            <button type="button" class="custom-confirm-close-btn js-close-delete-modal" aria-label="Tutup">
                 <i class="fas fa-times"></i>
             </button>
             <div class="custom-confirm-icon-wrapper">
@@ -180,8 +180,8 @@
             </div>
             <h3 class="custom-confirm-title" id="customDeleteConfirmTitle">Are you sure you want to delete this product?</h3>
             <div class="custom-confirm-actions">
-                <button class="btn-custom-confirm-cancel js-close-delete-modal" >Batal</button>
-                <button class="btn-custom-confirm-submit js-confirm-delete-modal" id="btnConfirmDelete" >Ya, Hapus</button>
+                <button type="button" class="btn-custom-confirm-cancel js-close-delete-modal">Batal</button>
+                <button type="button" class="btn-custom-confirm-submit js-confirm-delete-modal" id="btnConfirmDelete">Ya, Hapus</button>
             </div>
         </div>
     </div>

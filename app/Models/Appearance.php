@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class Appearance extends Model
 {
@@ -33,6 +36,18 @@ class Appearance extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function save(array $options = []): bool
+    {
+        $shouldSyncPivot = ! $this->exists || $this->isDirty('blocks_order');
+        $saved = parent::save($options);
+
+        if ($saved && $shouldSyncPivot) {
+            $this->syncDigitalProductsFromOrder($this->getBlocksOrderArray());
+        }
+
+        return $saved;
     }
 
     /**
@@ -173,10 +188,164 @@ class Appearance extends Model
     }
 
     /**
-     * Query builder for digital products included in this microsite.
+     * Digital products attached to this microsite via appearance_product pivot.
      */
-    public function digitalProducts()
+    public function digitalProducts(): BelongsToMany
     {
-        return DigitalProduct::whereIn('id', $this->getDigitalProductIds());
+        return $this->belongsToMany(DigitalProduct::class, 'appearance_product', 'appearance_id', 'digital_product_id')
+            ->withPivot(['is_visible', 'sort_order'])
+            ->withTimestamps()
+            ->orderByPivot('sort_order');
+    }
+
+    /**
+     * Ensure a digital product is attached in the pivot table without overwriting existing is_visible.
+     */
+    public function attachDigitalProductPivot(int $productId, ?int $sortOrder = null): void
+    {
+        if (! $this->exists || ! Schema::hasTable('appearance_product')) {
+            return;
+        }
+
+        $exists = DB::table('appearance_product')
+            ->where('appearance_id', $this->id)
+            ->where('digital_product_id', $productId)
+            ->exists();
+
+        if ($exists) {
+            if ($sortOrder !== null) {
+                DB::table('appearance_product')
+                    ->where('appearance_id', $this->id)
+                    ->where('digital_product_id', $productId)
+                    ->update(['sort_order' => $sortOrder, 'updated_at' => now()]);
+            }
+
+            return;
+        }
+
+        $productExists = DB::table('digital_products')
+            ->where('id', $productId)
+            ->whereNull('deleted_at')
+            ->exists();
+
+        if (! $productExists) {
+            return;
+        }
+
+        $nextOrder = $sortOrder ?? ((int) DB::table('appearance_product')
+            ->where('appearance_id', $this->id)
+            ->max('sort_order') + 1);
+
+        DB::table('appearance_product')->insertOrIgnore([
+            'appearance_id' => $this->id,
+            'digital_product_id' => $productId,
+            'is_visible' => true,
+            'sort_order' => $nextOrder,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * Detach a digital product from this microsite's pivot table without deleting the master product.
+     */
+    public function detachDigitalProductPivot(int $productId): void
+    {
+        if (! $this->exists || ! Schema::hasTable('appearance_product')) {
+            return;
+        }
+
+        DB::table('appearance_product')
+            ->where('appearance_id', $this->id)
+            ->where('digital_product_id', $productId)
+            ->delete();
+    }
+
+    /**
+     * Synchronize appearance_product rows from a blocks_order list while preserving existing is_visible flags.
+     *
+     * @param  array<int, string>  $blocksOrder
+     */
+    public function syncDigitalProductsFromOrder(array $blocksOrder): void
+    {
+        if (! $this->exists || ! Schema::hasTable('appearance_product')) {
+            return;
+        }
+
+        $orderedIds = [];
+        foreach ($blocksOrder as $block) {
+            $block = trim((string) $block);
+            if (! str_starts_with($block, 'digitalproduct_')) {
+                continue;
+            }
+
+            $rawId = substr($block, strlen('digitalproduct_'));
+            if (! ctype_digit($rawId)) {
+                continue;
+            }
+
+            $productId = (int) $rawId;
+            if ($productId > 0 && ! in_array($productId, $orderedIds, true)) {
+                $orderedIds[] = $productId;
+            }
+        }
+
+        if (empty($orderedIds) && $this->wasRecentlyCreated) {
+            return;
+        }
+
+        $validIds = empty($orderedIds)
+            ? []
+            : DB::table('digital_products')
+                ->whereIn('id', $orderedIds)
+                ->whereNull('deleted_at')
+                ->pluck('id')
+                ->all();
+
+        $validLookup = array_flip($validIds);
+        $targetOrder = [];
+        $sortOrder = 0;
+        foreach ($orderedIds as $id) {
+            if (isset($validLookup[$id])) {
+                $targetOrder[$id] = $sortOrder++;
+            }
+        }
+
+        $existingPivot = DB::table('appearance_product')
+            ->where('appearance_id', $this->id)
+            ->pluck('sort_order', 'digital_product_id')
+            ->all();
+
+        $now = now();
+        $idsToDelete = array_diff(array_keys($existingPivot), array_keys($targetOrder));
+        if (! empty($idsToDelete)) {
+            DB::table('appearance_product')
+                ->where('appearance_id', $this->id)
+                ->whereIn('digital_product_id', $idsToDelete)
+                ->delete();
+        }
+
+        $rowsToInsert = [];
+        foreach ($targetOrder as $productId => $position) {
+            if (! array_key_exists($productId, $existingPivot)) {
+                $rowsToInsert[] = [
+                    'appearance_id' => $this->id,
+                    'digital_product_id' => $productId,
+                    'is_visible' => true,
+                    'sort_order' => $position,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            } elseif ((int) $existingPivot[$productId] !== $position) {
+                DB::table('appearance_product')
+                    ->where('appearance_id', $this->id)
+                    ->where('digital_product_id', $productId)
+                    ->update(['sort_order' => $position, 'updated_at' => $now]);
+            }
+        }
+
+        if (! empty($rowsToInsert)) {
+            DB::table('appearance_product')->insertOrIgnore($rowsToInsert);
+        }
     }
 }

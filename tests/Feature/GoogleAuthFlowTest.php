@@ -248,4 +248,89 @@ class GoogleAuthFlowTest extends TestCase
         $user->refresh();
         $this->assertEquals('google-citra-555', $user->google_id);
     }
+
+    public function test_login_page_disables_turbo_on_google_oauth_link(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('data-turbo="false"', false)
+            ->assertSee(route('google.login'), false);
+    }
+
+    public function test_google_connect_links_matching_email_and_rejects_mismatch(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'seller.match@example.com',
+            'google_id' => null,
+            'role' => 'admin_seller',
+        ]);
+
+        $matchingGoogleUser = new SocialiteUser;
+        $matchingGoogleUser->id = 'google-connect-888';
+        $matchingGoogleUser->name = $user->name;
+        $matchingGoogleUser->email = 'SELLER.MATCH@example.com';
+
+        $mockProvider = Mockery::mock(SocialiteProvider::class);
+        $mockProvider->shouldReceive('user')->once()->andReturn($matchingGoogleUser);
+        Socialite::shouldReceive('driver')->with('google')->once()->andReturn($mockProvider);
+
+        $this->actingAs($user)
+            ->withSession(['google_intent' => 'connect'])
+            ->get(route('google.callback'))
+            ->assertRedirect(route('admin.account'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('google-connect-888', $user->fresh()->google_id);
+
+        // Mismatch email should be rejected
+        $user2 = User::factory()->create([
+            'email' => 'owner@example.com',
+            'google_id' => null,
+            'role' => 'admin_seller',
+        ]);
+
+        $mismatchGoogleUser = new SocialiteUser;
+        $mismatchGoogleUser->id = 'google-wrong-999';
+        $mismatchGoogleUser->email = 'other@example.com';
+
+        $mockProvider2 = Mockery::mock(SocialiteProvider::class);
+        $mockProvider2->shouldReceive('user')->once()->andReturn($mismatchGoogleUser);
+        Socialite::shouldReceive('driver')->with('google')->once()->andReturn($mockProvider2);
+
+        $this->actingAs($user2)
+            ->withSession(['google_intent' => 'connect'])
+            ->get(route('google.callback'))
+            ->assertRedirect(route('admin.account'))
+            ->assertSessionHasErrors('google');
+
+        $this->assertNull($user2->fresh()->google_id);
+    }
+
+    public function test_google_connect_uses_dynamic_redirect_url_when_enabled(): void
+    {
+        config(['services.google.dynamic_redirect' => true]);
+
+        $user = User::factory()->create(['role' => 'admin_seller']);
+        $expectedCallback = route('google.callback', ['locale' => 'id']);
+
+        $mockProvider = Mockery::mock(SocialiteProvider::class);
+        $mockProvider->shouldReceive('redirectUrl')
+            ->once()
+            ->with($expectedCallback)
+            ->andReturnSelf();
+        $mockProvider->shouldReceive('redirect')
+            ->once()
+            ->andReturn(redirect('https://accounts.google.com/o/oauth2/auth'));
+
+        Socialite::shouldReceive('driver')
+            ->with('google')
+            ->once()
+            ->andReturn($mockProvider);
+
+        $this->actingAs($user)
+            ->get(route('google.connect'))
+            ->assertRedirect('https://accounts.google.com/o/oauth2/auth')
+            ->assertSessionHas('google_intent', 'connect')
+            ->assertSessionHas('google_redirect_url', $expectedCallback);
+    }
 }

@@ -11,6 +11,7 @@
             allowedImageTypes: ['image/jpeg', 'image/png', 'image/jpg', 'image/webp'],
             maxImageSize: 5 * 1024 * 1024, // 5MB
             indexUrl: '/admin-seller/digital-products',
+            uploadDeliverableUrl: '/id/admin/elements/digital-product/upload-deliverable',
             selectFileText: 'Pilih File',
             hasExistingPlatformFile: false,
             cleanDescription: '',
@@ -22,7 +23,9 @@
             stagedFiles: [],
             currentStep: 1,
             quillInstance: null,
-            platformFileTimer: null,
+            platformUploadXhr: null,
+            isUploadingPlatformFile: false,
+            uploadedDeliverablePath: null,
             originalSubmitBtnHtml: ''
         },
 
@@ -454,66 +457,162 @@
                 const badgeDot = document.getElementById('platformFileBadgeDot');
                 const statusText = document.getElementById('platformFileStatusText');
                 const progressFill = document.getElementById('platformFileProgressFill');
+                const progressPercent = document.getElementById('platformFileProgressPercent');
                 const displaySpan = document.getElementById('selected-file-name');
                 const removeInput = document.getElementById('removePlatformFileInput');
+                const uploadedInput = document.getElementById('uploadedDeliverablePathInput');
 
-                if (removeInput) removeInput.value = '0';
-
-                if (file) {
-                    const fileName = file.name;
-                    const fileSize = ProductForm.helpers.formatBytes(file.size);
-                    const iconClass = ProductForm.helpers.getFileIconClass(fileName);
-
-                    if (displaySpan) displaySpan.textContent = fileName;
-                    if (nameDisplay) nameDisplay.textContent = fileName;
-                    if (sizeDisplay) sizeDisplay.textContent = fileSize;
-                    if (iconEl) iconEl.className = 'fas ' + iconClass;
-
-                    if (card) card.style.display = 'block';
-
-                    if (iconWrapper) iconWrapper.classList.remove('success');
-                    if (statusBadge) statusBadge.classList.remove('success');
-                    if (badgeDot) badgeDot.classList.remove('success');
-                    if (progressFill) {
-                        progressFill.classList.remove('success');
-                        progressFill.style.width = '0%';
-                    }
-                    if (statusText) statusText.textContent = 'Memuat (0%)...';
-
-                    if (ProductForm.state.platformFileTimer) clearInterval(ProductForm.state.platformFileTimer);
-                    let progress = 0;
-                    ProductForm.state.platformFileTimer = setInterval(function () {
-                        progress += Math.floor(Math.random() * 25) + 15;
-                        if (progress >= 100) {
-                            progress = 100;
-                            clearInterval(ProductForm.state.platformFileTimer);
-                            if (progressFill) {
-                                progressFill.style.width = '100%';
-                                progressFill.classList.add('success');
-                            }
-                            if (iconWrapper) iconWrapper.classList.add('success');
-                            if (statusBadge) statusBadge.classList.add('success');
-                            if (badgeDot) badgeDot.classList.add('success');
-                            if (statusText) statusText.textContent = 'Terupload (100%)';
-                        } else {
-                            if (progressFill) progressFill.style.width = progress + '%';
-                            if (statusText) statusText.textContent = 'Memuat (' + progress + '%)...';
-                        }
-                    }, 40);
-                } else {
-                    if (card) card.style.display = 'none';
+                if (ProductForm.state.platformUploadXhr) {
+                    ProductForm.state.platformUploadXhr.abort();
+                    ProductForm.state.platformUploadXhr = null;
                 }
 
+                ProductForm.state.isUploadingPlatformFile = false;
+                ProductForm.state.uploadedDeliverablePath = null;
+                if (uploadedInput) uploadedInput.value = '';
+                if (removeInput) removeInput.value = '0';
+
+                if (!file) {
+                    if (card) card.style.display = 'none';
+                    if (progressPercent) progressPercent.textContent = '0%';
+                    ProductForm.validation.validateStep1();
+                    return;
+                }
+
+                const setStatusState = function (mode, label, percent) {
+                    [iconWrapper, statusBadge, badgeDot, progressFill].forEach(function (el) {
+                        if (!el) return;
+                        el.classList.remove('success', 'error');
+                        if (mode === 'success' || mode === 'error') el.classList.add(mode);
+                    });
+                    if (progressFill && typeof percent === 'number') {
+                        progressFill.style.width = percent + '%';
+                    }
+                    if (progressPercent && typeof percent === 'number') {
+                        progressPercent.textContent = percent + '%';
+                    }
+                    if (statusText) statusText.textContent = label;
+                };
+
+                const allowedExtensions = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'zip', 'rar'];
+                const fileExt = (file.name.split('.').pop() || '').toLowerCase();
+                const maxFileSize = 50 * 1024 * 1024;
+
+                if (displaySpan) displaySpan.textContent = file.name;
+                if (nameDisplay) {
+                    nameDisplay.textContent = file.name;
+                    nameDisplay.title = file.name;
+                }
+                if (sizeDisplay) sizeDisplay.textContent = ProductForm.helpers.formatBytes(file.size);
+                if (iconEl) iconEl.className = 'fas ' + ProductForm.helpers.getFileIconClass(file.name);
+                if (card) card.style.display = 'block';
+
+                if (!allowedExtensions.includes(fileExt)) {
+                    setStatusState('error', 'Format tidak didukung', 0);
+                    e.target.value = '';
+                    ProductForm.validation.validateStep1();
+                    return;
+                }
+
+                if (file.size > maxFileSize) {
+                    setStatusState('error', 'Melebihi 50 MB', 0);
+                    e.target.value = '';
+                    ProductForm.validation.validateStep1();
+                    return;
+                }
+
+                ProductForm.state.isUploadingPlatformFile = true;
+                setStatusState('uploading', 'Mengunggah (0%)...', 0);
                 ProductForm.validation.validateStep1();
+
+                const uploadData = new FormData();
+                uploadData.append('deliverable_file', file);
+
+                const xhr = new XMLHttpRequest();
+                ProductForm.state.platformUploadXhr = xhr;
+                xhr.open('POST', ProductForm.config.uploadDeliverableUrl, true);
+                xhr.setRequestHeader('Accept', 'application/json');
+                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+                const csrfToken = document.querySelector('meta[name="csrf-token"]');
+                if (csrfToken) {
+                    xhr.setRequestHeader('X-CSRF-TOKEN', csrfToken.getAttribute('content'));
+                }
+
+                xhr.upload.addEventListener('progress', function (event) {
+                    if (!event.lengthComputable) return;
+                    const percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
+                    if (sizeDisplay) {
+                        sizeDisplay.textContent = ProductForm.helpers.formatBytes(event.loaded) + ' / ' + ProductForm.helpers.formatBytes(event.total);
+                    }
+                    setStatusState('uploading', 'Mengunggah (' + percent + '%)...', percent);
+                });
+
+                xhr.addEventListener('load', function () {
+                    if (ProductForm.state.platformUploadXhr !== xhr) return;
+                    ProductForm.state.platformUploadXhr = null;
+                    ProductForm.state.isUploadingPlatformFile = false;
+
+                    let response = {};
+                    try {
+                        response = JSON.parse(xhr.responseText || '{}');
+                    } catch (_) {}
+
+                    if (xhr.status >= 200 && xhr.status < 300 && response.success && response.path) {
+                        ProductForm.state.uploadedDeliverablePath = response.path;
+                        if (uploadedInput) uploadedInput.value = response.path;
+                        if (sizeDisplay) sizeDisplay.textContent = ProductForm.helpers.formatBytes(file.size) + ' • Tersimpan di server';
+                        setStatusState('success', 'Terupload (100%)', 100);
+                        // File sudah tersimpan di server, kosongkan input file agar tidak ikut diunggah ulang saat simpan
+                        e.target.value = '';
+                    } else {
+                        const errorMsg = (response.errors && Object.values(response.errors).flat()[0])
+                            || response.message
+                            || 'Gagal mengunggah file';
+                        setStatusState('error', errorMsg, 0);
+                        e.target.value = '';
+                    }
+
+                    ProductForm.validation.validateStep1();
+                });
+
+                xhr.addEventListener('error', function () {
+                    if (ProductForm.state.platformUploadXhr !== xhr) return;
+                    ProductForm.state.platformUploadXhr = null;
+                    ProductForm.state.isUploadingPlatformFile = false;
+                    setStatusState('error', 'Koneksi gagal', 0);
+                    e.target.value = '';
+                    ProductForm.validation.validateStep1();
+                });
+
+                xhr.addEventListener('abort', function () {
+                    if (ProductForm.state.platformUploadXhr === xhr) {
+                        ProductForm.state.platformUploadXhr = null;
+                    }
+                    ProductForm.state.isUploadingPlatformFile = false;
+                });
+
+                xhr.send(uploadData);
             },
 
             removeFile: function () {
+                if (ProductForm.state.platformUploadXhr) {
+                    ProductForm.state.platformUploadXhr.abort();
+                    ProductForm.state.platformUploadXhr = null;
+                }
+                ProductForm.state.isUploadingPlatformFile = false;
+                ProductForm.state.uploadedDeliverablePath = null;
+
                 const fileInput = document.getElementById('platform_file');
                 if (fileInput) fileInput.value = '';
+                const uploadedInput = document.getElementById('uploadedDeliverablePathInput');
+                if (uploadedInput) uploadedInput.value = '';
                 const removeInput = document.getElementById('removePlatformFileInput');
                 if (removeInput) removeInput.value = '1';
                 const card = document.getElementById('platformFileProgressCard');
                 if (card) card.style.display = 'none';
+                const progressPercent = document.getElementById('platformFileProgressPercent');
+                if (progressPercent) progressPercent.textContent = '0%';
                 const displaySpan = document.getElementById('selected-file-name');
                 if (displaySpan) displaySpan.textContent = ProductForm.config.selectFileText;
 
@@ -556,12 +655,12 @@
                 let isPlatformValid = false;
 
                 if (platform === 'upload') {
-                    const fileInput = document.getElementById('platform_file');
-                    const hasNewFile = !!(fileInput && fileInput.files && fileInput.files.length > 0);
+                    const uploadedInput = document.getElementById('uploadedDeliverablePathInput');
+                    const hasPreUploaded = Boolean(ProductForm.state.uploadedDeliverablePath || (uploadedInput && uploadedInput.value));
                     const removeInput = document.getElementById('removePlatformFileInput');
                     const isRemoved = removeInput && removeInput.value === '1';
                     const hasExistingFile = (!isRemoved) && ProductForm.config.hasExistingPlatformFile;
-                    isPlatformValid = hasNewFile || hasExistingFile;
+                    isPlatformValid = !ProductForm.state.isUploadingPlatformFile && (hasPreUploaded || hasExistingFile);
                 } else {
                     const urlInput = document.querySelector('input[name="platform_url"]');
                     isPlatformValid = !!(urlInput && urlInput.value.trim().length > 0);
@@ -679,16 +778,10 @@
 
                 e.preventDefault();
 
-                const modal = document.getElementById('submitUploadModal');
-                const modalFill = document.getElementById('submitModalProgressFill');
-                const modalPercent = document.getElementById('submitModalPercentText');
-                const modalBytes = document.getElementById('submitModalBytesText');
-                const modalDesc = document.getElementById('submitModalDesc');
-
-                if (modal) modal.style.display = 'flex';
-                if (modalFill) modalFill.style.width = '0%';
-                if (modalPercent) modalPercent.textContent = '0%';
-                if (modalBytes) modalBytes.textContent = '0 B / 0 B';
+                if (ProductForm.state.isUploadingPlatformFile) {
+                    alert('Harap tunggu hingga proses unggah file produk selesai.');
+                    return false;
+                }
 
                 const btnAdd = document.getElementById('btnAddProduct');
                 if (btnAdd) {
@@ -698,70 +791,52 @@
                 }
 
                 const formData = new FormData(formEl);
-                const xhr = new XMLHttpRequest();
-                xhr.open(formEl.method, formEl.action, true);
-                xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-
-                const csrfToken = document.querySelector('meta[name="csrf-token"]');
-                if (csrfToken) {
-                    xhr.setRequestHeader('X-CSRF-TOKEN', csrfToken.getAttribute('content'));
+                // File produk sudah diunggah langsung saat dipilih — jangan unggah ulang saat menyimpan
+                if (ProductForm.state.uploadedDeliverablePath) {
+                    formData.delete('platform_file');
+                    formData.set('uploaded_deliverable_path', ProductForm.state.uploadedDeliverablePath);
                 }
 
-                xhr.upload.addEventListener('progress', function (event) {
-                    if (event.lengthComputable) {
-                        const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
-                        if (modalFill) modalFill.style.width = percent + '%';
-                        if (modalPercent) modalPercent.textContent = percent + '%';
-                        if (modalBytes) {
-                            modalBytes.textContent = ProductForm.helpers.formatBytes(event.loaded) + ' / ' +
-                                ProductForm.helpers.formatBytes(event.total);
-                        }
-                        if (percent === 100 && modalDesc) {
-                            modalDesc.textContent = 'Sedang memproses dan menyimpan produk di server...';
-                        }
-                    }
-                });
+                const headers = {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json',
+                };
+                const csrfToken = document.querySelector('meta[name="csrf-token"]');
+                if (csrfToken) {
+                    headers['X-CSRF-TOKEN'] = csrfToken.getAttribute('content');
+                }
 
-                xhr.addEventListener('load', function () {
-                    if (xhr.status >= 200 && xhr.status < 300) {
-                        if (modalFill) modalFill.style.width = '100%';
-                        if (modalPercent) modalPercent.textContent = '100%';
-                        let redirectUrl = ProductForm.config.indexUrl;
-                        try {
-                            const response = JSON.parse(xhr.responseText);
-                            if (response.redirect) redirectUrl = response.redirect;
-                        } catch (err) {}
-                        setTimeout(function () {
+                fetch(formEl.action, {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData,
+                })
+                    .then(async function (res) {
+                        const response = await res.json().catch(function () { return {}; });
+                        if (res.ok) {
+                            const redirectUrl = response.redirect || ProductForm.config.indexUrl;
                             window.location.href = redirectUrl;
-                        }, 300);
-                    } else {
-                        if (modal) modal.style.display = 'none';
+                            return;
+                        }
+
                         if (btnAdd) {
                             btnAdd.disabled = false;
                             btnAdd.innerHTML = ProductForm.state.originalSubmitBtnHtml || 'Simpan Produk';
                         }
-                        let errorMsg = 'Terjadi kesalahan saat menyimpan produk. Silakan coba lagi.';
-                        try {
-                            const response = JSON.parse(xhr.responseText);
-                            if (response.message) errorMsg = response.message;
-                            if (response.errors) {
-                                errorMsg = Object.values(response.errors).flat().join('\n');
-                            }
-                        } catch (err) {}
+
+                        let errorMsg = response.message || 'Terjadi kesalahan saat menyimpan produk. Silakan coba lagi.';
+                        if (response.errors) {
+                            errorMsg = Object.values(response.errors).flat().join('\n');
+                        }
                         alert(errorMsg);
-                    }
-                });
-
-                xhr.addEventListener('error', function () {
-                    if (modal) modal.style.display = 'none';
-                    if (btnAdd) {
-                        btnAdd.disabled = false;
-                        btnAdd.innerHTML = ProductForm.state.originalSubmitBtnHtml || 'Simpan Produk';
-                    }
-                    alert('Gagal menghubungi server. Periksa koneksi internet Anda.');
-                });
-
-                xhr.send(formData);
+                    })
+                    .catch(function () {
+                        if (btnAdd) {
+                            btnAdd.disabled = false;
+                            btnAdd.innerHTML = ProductForm.state.originalSubmitBtnHtml || 'Simpan Produk';
+                        }
+                        alert('Gagal menghubungi server. Periksa koneksi internet Anda.');
+                    });
             }
         },
 
