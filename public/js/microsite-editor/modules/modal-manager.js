@@ -265,6 +265,20 @@
             if ((target = e.target.closest('.js-copy-url'))) {
                 copyToClipboard(target.dataset.url);
             }
+
+            if ((target = e.target.closest('.js-delete-microsite'))) {
+                const form = target.closest('form[data-delete-microsite-form]');
+                if (!form) return;
+
+                const micrositeTitle = (form.dataset.micrositeTitle || '').trim();
+                const message = micrositeTitle
+                    ? `Apakah Anda yakin ingin menghapus microsite "${micrositeTitle}"? Tindakan ini tidak dapat dibatalkan.`
+                    : 'Apakah Anda yakin ingin menghapus microsite ini? Tindakan ini tidak dapat dibatalkan.';
+
+                showDeleteConfirmModal(message, function () {
+                    form.submit();
+                });
+            }
         });
     }
 

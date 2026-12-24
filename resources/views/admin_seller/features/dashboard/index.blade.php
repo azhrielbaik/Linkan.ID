@@ -3,7 +3,7 @@
 @section("page_title", __('admin.dashboard_title'))
 
 @push("styles")
-<link rel="stylesheet" href="{{ asset('css/pages/beranda.css') }}">
+<link rel="stylesheet" href="{{ asset('css/pages/beranda.css') }}?v={{ file_exists(public_path('css/pages/beranda.css')) ? filemtime(public_path('css/pages/beranda.css')) : '1.0' }}">
 @endpush
 
 @section("content")
@@ -73,41 +73,7 @@
 
             @include('admin_seller.features.dashboard.partials.scorecards')
 
-            <!-- Recent Products (Continue Watching Alternative) -->
-            <div class="recent-products-section">
-                <div class="section-header">
-                    <h3>{{ __('dashboard.recent_digital_products') }}</h3>
-                    <div class="nav-arrows">
-                        <div class="nav-arrow"><i class="fas fa-chevron-left"></i></div>
-                        <div class="nav-arrow active"><i class="fas fa-chevron-right"></i></div>
-                    </div>
-                </div>
-                
-                <div class="recent-products-row">
-                    @forelse($recentProducts ?? [] as $product)
-                        <div class="product-course-card">
-                            <div class="product-img-box">
-                                @if($product->image_url)
-                                    <img src="{{ $product->image_url }}" alt="{{ $product->title }}">
-                                @else
-                                    <i class="fas fa-image"></i>
-                                @endif
-                            </div>
-                            <span class="product-tag purple">{{ __('dashboard.tag_digital_product') }}</span>
-                            <h4 class="product-title">{{ $product->title }}</h4>
-                            <div class="product-footer">
-                                <div class="price">Rp {{ number_format($product->price, 0, ',', '.') }}</div>
-                                <div class="date">{{ $product->created_at->format('d M') }}</div>
-                            </div>
-                        </div>
-                    @empty
-                        <div style="grid-column: span 3; text-align: center; padding: 40px; background: #fff; border-radius: 16px; border: 1px solid #f1f5f9; color: #64748b; font-size: 14px;">
-                            <i class="fas fa-box-open" style="font-size: 24px; color: #cbd5e1; margin-bottom: 12px; display: block;"></i>
-                            {{ __('dashboard.no_digital_products') }}
-                        </div>
-                    @endforelse
-                </div>
-            </div>
+            @include('admin_seller.features.dashboard.partials.platform_notices')
 
             @include('admin_seller.features.dashboard.partials.recent_transactions')
 
@@ -209,6 +175,7 @@
 @endsection
 
 @push("scripts")
+<script src="{{ asset('js/pages/dashboard-notices.js') }}?v={{ file_exists(public_path('js/pages/dashboard-notices.js')) ? filemtime(public_path('js/pages/dashboard-notices.js')) : '1.0' }}"></script>
 <script>
 (function() {
     function ensureApexCharts(callback, maxWaitMs = 5000) {

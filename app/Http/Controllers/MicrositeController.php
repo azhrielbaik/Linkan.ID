@@ -11,6 +11,7 @@ use App\Models\SocialMediaElement;
 use App\Models\TextElement;
 use App\Models\VideoElement;
 use App\Services\AdminSeller\DigitalProductService;
+use App\Services\AdminSeller\MicrositeTemplateService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -177,7 +178,7 @@ class MicrositeController extends Controller
         return response()->json($availability);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, MicrositeTemplateService $templateService)
     {
         $user = auth()->user();
         $normalizedAlias = strtolower(trim((string) $request->input('alias', '')));
@@ -210,18 +211,31 @@ class MicrositeController extends Controller
 
         $themeColor = $themeColors[$request->purpose] ?? '#FF9040';
 
-        // Selalu buat microsite baru
-        $appearance = new Appearance;
-        $appearance->user_id = $user->id;
-        $appearance->title = $request->title;
-        $appearance->alias = $availability['alias'];
-        $appearance->name = $user->name; // Default profile name
-        $appearance->bio = $request->bio;
-        $appearance->theme_color = $themeColor;
-        $appearance->save();
+        // Selalu buat microsite baru beserta elemen starter jika tujuan memiliki template.
+        [$appearance, $createdBlocksCount] = DB::transaction(function () use ($user, $request, $availability, $themeColor, $templateService) {
+            $appearance = new Appearance;
+            $appearance->user_id = $user->id;
+            $appearance->title = $request->title;
+            $appearance->alias = $availability['alias'];
+            $appearance->name = $user->name; // Default profile name
+            $appearance->bio = $request->bio;
+            $appearance->theme_color = $themeColor;
+            $appearance->blocks_order = ['profile'];
+            $appearance->save();
+
+            $createdBlocks = $templateService->applyTemplate($appearance, $user, (string) $request->purpose);
+
+            return [$appearance, $createdBlocks];
+        });
+
+        $successMessage = 'Microsite baru "'.$request->title.'" berhasil dibuat! Alamat Anda sekarang: linkan.id/'.$appearance->alias;
+        if ($createdBlocksCount > 0) {
+            $templateLabel = $templateService->templateLabel((string) $request->purpose) ?? 'Template';
+            $successMessage .= ' '.$templateLabel.' siap pakai sudah ditambahkan—silakan sesuaikan isinya.';
+        }
 
         return redirect()->route('admin.microsites.index', ['mode' => 'edit', 'id' => $appearance->id])
-            ->with('success', 'Microsite baru "'.$request->title.'" berhasil dibuat! Alamat Anda sekarang: linkan.id/'.$appearance->alias);
+            ->with('success', $successMessage);
     }
 
     /**

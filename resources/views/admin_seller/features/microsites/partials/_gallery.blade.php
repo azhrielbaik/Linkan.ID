@@ -18,8 +18,16 @@
                         <!-- REAL PHONE THUMBNAIL REPRESENTATION -->
                         <div class="phone-thumbnail">
                             <div class="phone-thumbnail-screen" style="
-                                background-image: url('{{ $appearance->background_color ? asset('images/background/' . $appearance->background_color) : '' }}');
-                                background-color: {{ $appearance->background_color ? 'transparent' : '#f8f9fa' }};
+                                @if($appearance->background_type === 'image' && $appearance->background_color)
+                                    background-image: url('{{ asset('images/background/' . $appearance->background_color) }}');
+                                    background-color: #fffbf5;
+                                @elseif($appearance->background_type === 'color' && $appearance->background_color)
+                                    background-image: none;
+                                    background-color: {{ $appearance->background_color }};
+                                @else
+                                    background-image: {{ $appearance->background_color ? "url('" . asset('images/background/' . $appearance->background_color) . "')" : 'none' }};
+                                    background-color: #f8f9fa;
+                                @endif
                             ">
                                 <!-- Banner -->
                                 <div class="phone-thumb-banner">
@@ -76,10 +84,10 @@
                                 <i class="fas fa-copy"></i> {{ __('admin.copy_link') }}
                             </button>
 
-                            <form action="{{ route('admin.microsites.destroy', $appearance->id) }}" method="POST" class="m-0 w-full" onsubmit="return confirm('Apakah Anda yakin ingin menghapus microsite ini? Tindakan ini tidak dapat dibatalkan.');">
+                            <form action="{{ route('admin.microsites.destroy', $appearance->id) }}" method="POST" class="m-0 w-full" data-delete-microsite-form data-microsite-title="{{ strip_tags($appearance->title ?? $appearance->name) }}">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="btn-action-secondary !text-red-500 hover:!bg-red-50 w-full">
+                                <button type="button" class="btn-action-secondary !text-red-500 hover:!bg-red-50 w-full js-delete-microsite">
                                     <i class="fas fa-trash"></i> Hapus
                                 </button>
                             </form>
