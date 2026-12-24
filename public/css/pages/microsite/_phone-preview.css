@@ -165,18 +165,22 @@ html.dark .mockup-home-gesture-bar {
    Vertical Browser URL Pill
    ------------------------------------------------------------ */
 .preview-url-browser-bar {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-rows: 32px minmax(0, 1fr) auto;
+    justify-items: center;
     align-items: center;
-    justify-content: space-between;
     background: var(--color-bg-surface);
     border: 1px solid var(--color-border);
     border-radius: 16px;
     padding: 12px 8px;
-    gap: 24px;
+    gap: 16px;
     box-shadow: var(--shadow-sm);
     flex-shrink: 0;
+    width: 48px;
     height: 400px;
+    max-height: 400px;
+    overflow: hidden;
+    box-sizing: border-box;
 }
 
 .ssl-secure-badge {
@@ -189,6 +193,7 @@ html.dark .mockup-home-gesture-bar {
     align-items: center;
     justify-content: center;
     font-size: 12px;
+    flex-shrink: 0;
     box-shadow: 0 2px 5px rgba(16, 185, 129, 0.15);
 }
 
@@ -203,12 +208,17 @@ html.dark .ssl-secure-badge {
     transform: rotate(180deg);
     font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.4px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     user-select: none;
-    display: flex;
-    align-items: center;
-    gap: 4px;
+    display: block;
+    min-height: 0;
+    max-height: 100%;
+    width: auto;
+    text-align: center;
+    line-height: 1.2;
 }
 
 .vertical-domain-path .domain-prefix {
@@ -220,11 +230,34 @@ html.dark .ssl-secure-badge {
     color: var(--color-brand);
 }
 
+.domain-username-mobile {
+    display: none;
+}
+
+.domain-ellipsis-fade {
+    display: inline;
+    color: var(--color-brand);
+    letter-spacing: 0.5px;
+}
+
+.domain-ellipsis-fade > span:nth-child(1) {
+    opacity: 0.9;
+}
+
+.domain-ellipsis-fade > span:nth-child(2) {
+    opacity: 0.5;
+}
+
+.domain-ellipsis-fade > span:nth-child(3) {
+    opacity: 0.2;
+}
+
 .vertical-action-stack {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 8px;
+    flex-shrink: 0;
 }
 
 .btn-vertical-action {

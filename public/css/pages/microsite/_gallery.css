@@ -419,7 +419,21 @@ html.dark .card-thumbnail-container {
     margin-bottom: 14px;
     text-decoration: none;
     width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
     transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.url-pill > i {
+    flex-shrink: 0;
+}
+
+.url-pill-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .url-pill:hover {
@@ -841,12 +855,12 @@ html.dark .btn-action-secondary.\!text-red-500:hover {
     gap: 5px;
     font-size: 9px;
     font-weight: 700;
-    color: #059669;
+    color: var(--color-text-primary);
     box-shadow: var(--shadow-sm);
 }
 
 .mock-link-pill.sub {
-    color: #2563eb;
+    color: var(--color-text-primary);
     margin-left: 6px;
 }
 
@@ -1025,10 +1039,9 @@ html.dark .btn-action-secondary.\!text-red-500:hover {
 .wizard-card-marketing-bg { background: var(--color-brand-light); }
 .wizard-card-marketing-icon { color: #ea580c; font-size: 20px; }
 .wizard-card-marketing-icon-sm { color: #ea580c; font-size: 16px; }
-.wizard-card-affiliate-bg { background: #ECFDF5; }
-.wizard-card-affiliate-icon { color: #059669; font-size: 20px; }
-.wizard-card-affiliate-icon-sm { color: #059669; font-size: 11px; }
-.wizard-card-affiliate-icon-sm-blue { color: #2563eb; font-size: 11px; }
+.wizard-card-affiliate-bg { background: var(--color-bg-subtle); }
+.wizard-card-affiliate-icon { color: var(--color-text-primary); }
+.wizard-card-affiliate-icon-sm { color: var(--color-text-primary); font-size: 11px; }
 .wizard-card-other-bg { background: #F3E8FF; }
 .wizard-card-other-icon { color: #7c3aed; font-size: 20px; }
 .required-asterisk { color: #ef4444; }

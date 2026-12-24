@@ -4,7 +4,21 @@
 @section("meta_description", "Edit microsite untuk mengatur halaman portofolio, profil, dan link bio Anda.")
 
 @push("styles")
-<link rel="stylesheet" href="{{ asset('css/pages/mylinkan.css') }}?v={{ filemtime(public_path('css/pages/mylinkan.css')) }}">
+@php
+    $micrositeCssFiles = [
+        'css/pages/microsite/_variables.css',
+        'css/pages/microsite/_gallery.css',
+        'css/pages/microsite/_editor-layout.css',
+        'css/pages/microsite/_editor-blocks.css',
+        'css/pages/microsite/_editor-settings.css',
+        'css/pages/microsite/_phone-preview.css',
+        'css/pages/microsite/_responsive.css',
+        'css/pages/mylinkan.css',
+    ];
+@endphp
+@foreach($micrositeCssFiles as $cssFile)
+<link rel="stylesheet" href="{{ asset($cssFile) }}?v={{ filemtime(public_path($cssFile)) }}">
+@endforeach
 <link rel="stylesheet" href="{{ asset('css/admin/stock-adjust-modal.css') }}?v={{ file_exists(public_path('css/admin/stock-adjust-modal.css')) ? filemtime(public_path('css/admin/stock-adjust-modal.css')) : '1.0' }}">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
 @endpush

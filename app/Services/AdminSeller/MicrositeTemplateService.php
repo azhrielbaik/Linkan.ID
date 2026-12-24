@@ -17,6 +17,8 @@ class MicrositeTemplateService
 
     public const AFFILIATE_PURPOSE = 'affiliate';
 
+    public const OTHER_PURPOSE = 'lainnya';
+
     private const PORTFOLIO_THEME_COLOR = '#2563EB';
 
     private const PORTFOLIO_DARK_ACCENT = '#1E293B';
@@ -63,6 +65,18 @@ class MicrositeTemplateService
 
     private const AFFILIATE_DEALS_ASSET = 'images/templates/affiliate/showcase-deals.webp';
 
+    private const OTHER_THEME_COLOR = '#B45309';
+
+    private const OTHER_BACKGROUND_COLOR = '#F8FAFC';
+
+    private const OTHER_DEFAULT_NAME = 'Nama Profil Anda';
+
+    private const OTHER_DEFAULT_BIO = 'Tulis deskripsi singkat tentang diri, proyek, atau halaman Anda di sini. Semua bagian dapat Anda sesuaikan kapan saja.';
+
+    private const OTHER_BANNER_ASSET = 'images/templates/other/banner.webp';
+
+    private const OTHER_AVATAR_ASSET = 'images/templates/other/avatar.webp';
+
     public function __construct(
         private readonly MicrositeElementManager $elementManager
     ) {}
@@ -97,6 +111,7 @@ class MicrositeTemplateService
             self::PORTFOLIO_PURPOSE => $this->applyDefinition($appearance, $user, $this->portfolioDefinition()),
             self::MARKETING_PURPOSE => $this->applyDefinition($appearance, $user, $this->marketingDefinition()),
             self::AFFILIATE_PURPOSE => $this->applyDefinition($appearance, $user, $this->affiliateDefinition()),
+            self::OTHER_PURPOSE => $this->applyDefinition($appearance, $user, $this->otherDefinition()),
             default => 0,
         };
     }
@@ -125,6 +140,10 @@ class MicrositeTemplateService
         $appearance->background_color = $defaults['background_color'];
         $appearance->profile_layout = $defaults['profile_layout'] ?? 'classic';
         $appearance->block_shape = $defaults['block_shape'] ?? 'rounded';
+
+        if (! blank($defaults['name'] ?? null)) {
+            $appearance->name = $defaults['name'];
+        }
 
         if (blank($appearance->bio)) {
             $appearance->bio = $defaults['bio'];
@@ -305,6 +324,29 @@ class MicrositeTemplateService
                 'avatar_asset' => self::AFFILIATE_AVATAR_ASSET,
             ],
             'blocks' => $this->affiliateBlocks(),
+        ];
+    }
+
+    /**
+     * Profile-only defaults for "Lainnya" (no starter content elements).
+     *
+     * @return array{defaults: array<string, mixed>, blocks: array<int, array<string, mixed>>}
+     */
+    private function otherDefinition(): array
+    {
+        return [
+            'defaults' => [
+                'theme_color' => self::OTHER_THEME_COLOR,
+                'background_type' => 'color',
+                'background_color' => self::OTHER_BACKGROUND_COLOR,
+                'profile_layout' => 'classic',
+                'block_shape' => 'rounded',
+                'name' => self::OTHER_DEFAULT_NAME,
+                'bio' => self::OTHER_DEFAULT_BIO,
+                'banner_asset' => self::OTHER_BANNER_ASSET,
+                'avatar_asset' => self::OTHER_AVATAR_ASSET,
+            ],
+            'blocks' => [],
         ];
     }
 

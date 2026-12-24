@@ -277,4 +277,17 @@ class DigitalProductPhase2StockModalTest extends TestCase
             ->assertSee('Etalase Satu')
             ->assertSee('id="stockAdjustModal"', false);
     }
+
+    public function test_store_dashboard_delete_button_uses_microsite_style_modal(): void
+    {
+        $this->makeProduct(['title' => 'Produk Uji Hapus']);
+
+        $this->actingAs($this->seller)->get(route('admin.digital-products.index'))
+            ->assertOk()
+            ->assertSee('id="storeDeleteConfirmModal"', false)
+            ->assertSee('custom-confirm-modal-overlay', false)
+            ->assertSee('js-delete-store-product', false)
+            ->assertSee('data-delete-product-form', false)
+            ->assertDontSee('onsubmit="return confirm', false);
+    }
 }
