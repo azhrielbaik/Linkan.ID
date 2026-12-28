@@ -115,4 +115,19 @@ class MicrositeAliasUniquenessTest extends TestCase
             'alias' => 'tokounik',
         ]);
     }
+
+    public function test_create_modal_starts_with_empty_title_and_alias_inputs(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'darsonouser',
+            'name' => 'Darsono Wibowo',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('admin.microsites.index', ['mode' => 'gallery']))
+            ->assertOk()
+            ->assertSee('id="micrositeNameInput"', false)
+            ->assertSee('id="micrositeAliasInput"', false)
+            ->assertDontSee('value="Darsono Wibowo"', false);
+    }
 }

@@ -4,7 +4,6 @@ namespace App\Jobs;
 
 use App\Mail\SendDigitalProductMail;
 use App\Models\DigitalProduct;
-use App\Models\Transaction;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -25,17 +24,20 @@ class SendDigitalProductEmailJob implements ShouldQueue
 
     protected $transaction;
 
-    public function __construct(DigitalProduct $product, Transaction $transaction)
+    protected ?string $baseUrl;
+
+    public function __construct(DigitalProduct $product, $transaction, ?string $baseUrl = null)
     {
         $this->product = $product;
         $this->transaction = $transaction;
+        $this->baseUrl = SendDigitalProductMail::normalizeBaseUrl($baseUrl);
     }
 
     public function handle()
     {
         try {
             Mail::to($this->transaction->buyer_email)
-                ->send(new SendDigitalProductMail($this->product, $this->transaction->buyer_name, $this->transaction));
+                ->send(new SendDigitalProductMail($this->product, $this->transaction->buyer_name, $this->transaction, $this->baseUrl ?? null));
 
             Log::channel('jobs')->info('Digital product email sent successfully', [
                 'job' => 'SendDigitalProductEmailJob',

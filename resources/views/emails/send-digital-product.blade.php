@@ -64,33 +64,34 @@
         <div style="text-align: center; margin: 30px 0;">
             @php
                 $isUpload = ($product->deliverable_type === 'upload' || $product->platform_type === 'upload');
-                
-                $downloadLink = '';
-                if ($isUpload) {
-                    $filePath = $product->deliverable_url ?: $product->platform_file;
-                    if ($filePath) {
-                        $downloadLink = asset('storage/' . $filePath);
+                $resolvedDownloadLink = $downloadLink ?? '';
+                if ($resolvedDownloadLink === '') {
+                    if ($isUpload) {
+                        $filePath = $product->deliverable_url ?: $product->platform_file;
+                        if ($filePath) {
+                            $resolvedDownloadLink = asset('storage/' . $filePath);
+                        }
+                    } else {
+                        $url = $product->deliverable_url ?: $product->platform_url;
+                        if ($url && !preg_match("~^(?:f|ht)tps?://~i", $url)) {
+                            $url = "https://" . $url;
+                        }
+                        $resolvedDownloadLink = $url;
                     }
-                } else {
-                    $url = $product->deliverable_url ?: $product->platform_url;
-                    if ($url && !preg_match("~^(?:f|ht)tps?://~i", $url)) {
-                        $url = "https://" . $url;
-                    }
-                    $downloadLink = $url;
                 }
             @endphp
             
             @if ($isUpload)
                 <p style="margin-bottom: 15px;"><strong>File Produk:</strong></p>
-                @if($downloadLink)
-                    <a href="{{ $downloadLink }}" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #ff7a00; color: white; text-decoration: none; font-weight: bold; border-radius: 8px;">Download File Produk</a>
+                @if($resolvedDownloadLink)
+                    <a href="{{ $resolvedDownloadLink }}" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #ff7a00; color: white; text-decoration: none; font-weight: bold; border-radius: 8px;">Download File Produk</a>
                 @else
                     <p style="color: #666; font-style: italic; background-color: #f3f4f6; padding: 10px; border-radius: 8px; display: inline-block;">File produk belum tersedia atau belum diunggah.</p>
                 @endif
             @else
                 <p style="margin-bottom: 15px;"><strong>Akses Produk:</strong></p>
-                @if($downloadLink)
-                    <a href="{{ $downloadLink }}" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #ff7a00; color: white; text-decoration: none; font-weight: bold; border-radius: 8px;">Akses Produk Sekarang</a>
+                @if($resolvedDownloadLink)
+                    <a href="{{ $resolvedDownloadLink }}" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #ff7a00; color: white; text-decoration: none; font-weight: bold; border-radius: 8px;">Akses Produk Sekarang</a>
                 @else
                     <p style="color: #666; font-style: italic; background-color: #f3f4f6; padding: 10px; border-radius: 8px; display: inline-block;">Tautan akses belum tersedia.</p>
                 @endif
