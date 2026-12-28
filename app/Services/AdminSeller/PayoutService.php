@@ -2,82 +2,55 @@
 
 namespace App\Services\AdminSeller;
 
+use App\Jobs\SendPayoutMethodChangedEmailJob;
+use App\Models\PayoutTransaction;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Models\UserPayoutDetail;
+use App\Services\PayoutWorkflowService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class PayoutService
 {
+    public function __construct(
+        private readonly SellerBalanceService $balanceService
+    ) {}
+
     /**
-     * Get payout overview data for a user.
+     * Get payout overview data for a user (read-only, never mutates users.balance).
      */
     public function getPayoutOverview(User $user): array
     {
-        // Include disputed sales in gross earnings; their hold is deducted separately below.
-        $totalEarnings = (float) DB::table('transactions')
-            ->join('digital_products', 'transactions.product_id', '=', 'digital_products.id')
-            ->where('digital_products.user_id', $user->id)
-            ->whereIn('transactions.status', ['success', 'disputed'])
-            ->sum('transactions.total_price');
-
-        // 2. Total penarikan bersih yang berhasil diterima user (approved/completed)
-        $totalWithdrawn = (float) DB::table('payout_transactions')
-            ->where('user_id', $user->id)
-            ->whereIn('status', ['approved', 'completed'])
-            ->sum('amount');
-
-        // 3. Total gross yang dipotong untuk payout yang sudah approved
-        $approvedGross = (float) DB::table('payout_transactions')
-            ->where('user_id', $user->id)
-            ->whereIn('status', ['approved', 'completed'])
-            ->sum(DB::raw('COALESCE(gross_amount, amount)'));
-
-        // 4. Total gross yang sedang di-hold (status pending)
-        $pendingGross = (float) DB::table('payout_transactions')
-            ->where('user_id', $user->id)
-            ->where('status', 'pending')
-            ->sum(DB::raw('COALESCE(gross_amount, amount)'));
-
-        // 5. Total dana transaksi yang sedang dibekukan karena sengketa aktif (pending / under_review)
-        $frozenDisputeAmount = $this->getFrozenDisputeAmount($user->id);
-
-        // Available balance excludes approved payouts, pending payouts, and active dispute holds.
-        // Catatan: Payout yang rejected TIDAK dihitung sebagai pengurang sehingga otomatis kembali ke saldo user
-        $currentBalance = max(0, $totalEarnings - $approvedGross - $pendingGross - $frozenDisputeAmount);
-
-        // Self-healing: sinkronkan nilai users.balance jika terdapat ketidaksesuaian
-        $userBalance = (float) ($user->balance ?? 0);
-        if ($userBalance != $currentBalance) {
-            DB::table('users')->where('id', $user->id)->update(['balance' => $currentBalance]);
-            $user->balance = $currentBalance;
-        }
-
+        $breakdown = $this->balanceService->getBreakdown((int) $user->id);
+        $currentBalance = $breakdown['available_balance'];
         $payoutDetail = UserPayoutDetail::where('user_id', $user->id)->first();
         $feePercent = (float) PlatformSetting::get('platform_commission_percent', 5);
         $feeAmount = $currentBalance * ($feePercent / 100);
         $netPayout = max(0, $currentBalance - $feeAmount);
 
         return [
-            'totalEarnings' => $totalEarnings,
-            'totalWithdrawn' => $totalWithdrawn,
+            'totalEarnings' => $breakdown['total_earnings'],
+            'totalWithdrawn' => $breakdown['total_withdrawn'],
+            'heldPayoutAmount' => $breakdown['total_held_payout'],
             'currentBalance' => $currentBalance,
             'platformFeePercent' => $feePercent,
             'platformFeeAmount' => $feeAmount,
             'netPayoutAmount' => $netPayout,
-            'frozenDisputeAmount' => $frozenDisputeAmount,
+            'frozenDisputeAmount' => $breakdown['frozen_dispute_amount'],
             'payoutDetail' => $payoutDetail,
-            'history' => $this->getPayoutHistory($user->id)->take(10),
+            'history' => DB::table('payout_transactions')
+                ->where('user_id', $user->id)
+                ->latest()
+                ->paginate(10),
         ];
     }
 
     /**
-     * Get withdraw form settings.
+     * Get withdraw form settings using the ledger-calculated available balance.
      */
     public function getWithdrawFormSettings(User $user): array
     {
-        $currentEarnings = (float) (DB::table('users')->where('id', $user->id)->value('balance') ?? 0);
+        $currentEarnings = $this->balanceService->getBreakdown((int) $user->id)['available_balance'];
 
         return [
             'currentEarnings' => $currentEarnings,
@@ -105,6 +78,13 @@ class PayoutService
                 'bank_name' => $bankName,
             ]);
 
+            SendPayoutMethodChangedEmailJob::dispatch(
+                (int) $user->id,
+                $data['method_type'],
+                $bankName,
+                $data['account_number']
+            )->afterCommit();
+
             return 'Pengaturan metode pembayaran berhasil diperbarui!';
         }
 
@@ -116,20 +96,27 @@ class PayoutService
             'bank_name' => $bankName,
         ]);
 
+        SendPayoutMethodChangedEmailJob::dispatch(
+            (int) $user->id,
+            $data['method_type'],
+            $bankName,
+            $data['account_number']
+        )->afterCommit();
+
         return 'Pengaturan metode pembayaran berhasil disimpan!';
     }
 
     /**
-     * Process withdrawal request.
+     * Process withdrawal request using a server-side snapshot of user_payout_details.
      *
-     * @return array Message payload
+     * @return array{success: bool, message: string}
      */
     public function processWithdrawal(User $user, array $data): array
     {
         if ((bool) PlatformSetting::get('freeze_payouts', 0)) {
             $msg = PlatformSetting::get('freeze_payouts_message')
                 ?: 'Layanan penarikan dana sedang dibekukan sementara oleh sistem untuk audit atau pemeliharaan perbankan.';
-            throw new \Exception($msg);
+            throw new \DomainException($msg);
         }
 
         $commissionPercent = (float) PlatformSetting::get('platform_commission_percent', 5);
@@ -137,65 +124,72 @@ class PayoutService
         $commission = $amount * ($commissionPercent / 100);
         $amountAfterCommission = $amount - $commission;
 
-        DB::transaction(function () use ($user, $data, $amount, $commission, $amountAfterCommission) {
+        $payout = DB::transaction(function () use ($user, $amount, $commission, $commissionPercent, $amountAfterCommission) {
             $freshUser = DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
             if (! $freshUser) {
-                throw new \Exception('Akun penjual tidak ditemukan.');
+                throw new \DomainException('Akun penjual tidak ditemukan.');
             }
 
-            $payoutOverview = $this->getPayoutOverview($user);
-            $frozenDisputeAmount = $payoutOverview['frozenDisputeAmount'];
-            $withdrawableBalance = $payoutOverview['currentBalance'];
+            $payoutDetail = UserPayoutDetail::where('user_id', $user->id)->first();
+            if (! $payoutDetail) {
+                throw new \DomainException('Silakan atur metode dan rekening penarikan terlebih dahulu.');
+            }
+
+            $breakdown = $this->balanceService->getBreakdown((int) $user->id);
+            $frozenDisputeAmount = $breakdown['frozen_dispute_amount'];
+            $withdrawableBalance = $breakdown['available_balance'];
 
             if ($withdrawableBalance < $amount) {
                 $err = 'Saldo Anda tidak mencukupi untuk melakukan penarikan ini.';
                 if ($frozenDisputeAmount > 0) {
                     $err .= ' (Terdapat dana tertahan sengketa sebesar Rp '.number_format($frozenDisputeAmount, 0, ',', '.').')';
                 }
-                throw new \Exception($err);
+                throw new \DomainException($err);
             }
 
-            DB::table('payout_transactions')->insert([
+            $bankName = ($payoutDetail->method_type === 'Bank') ? $payoutDetail->bank_name : null;
+
+            $payout = PayoutTransaction::create([
+                'payout_code' => PayoutTransaction::generatePayoutCode(),
                 'user_id' => $user->id,
                 'amount' => $amountAfterCommission,
                 'gross_amount' => $amount,
                 'commission' => $commission,
-                'method' => $data['method'],
-                'account_name' => $data['account_name'],
-                'account_number' => $data['account_detail'],
-                'bank_name' => $data['bank_name'] ?? null,
+                'commission_percent' => $commissionPercent,
+                'method' => $payoutDetail->method_type,
+                'account_name' => $payoutDetail->account_name,
+                'account_number' => $payoutDetail->account_number,
+                'bank_name' => $bankName,
                 'status' => 'pending',
-                'created_at' => now(),
-                'updated_at' => now(),
             ]);
 
-            DB::table('users')->where('id', $user->id)->decrement('balance', $amount);
+            $payout->recordStatusLog(null, 'pending', $user, 'Pengajuan penarikan dana baru oleh seller.');
+
+            $this->balanceService->syncCachedBalance((int) $user->id);
 
             \App\Services\ActivityLogger::log(
                 'request_payout',
-                "Seller {$user->name} mengajukan penarikan dana sebesar Rp ".number_format($amount, 0, ',', '.')." via {$data['method']}.",
-                ['amount' => $amount, 'net_amount' => $amountAfterCommission, 'method' => $data['method'], 'account_name' => $data['account_name']],
+                "Seller {$user->name} mengajukan penarikan dana {$payout->payout_code} sebesar Rp ".number_format($amount, 0, ',', '.')." via {$payoutDetail->method_type}.",
+                [
+                    'payout_id' => $payout->id,
+                    'payout_code' => $payout->payout_code,
+                    'amount' => $amount,
+                    'net_amount' => $amountAfterCommission,
+                    'method' => $payoutDetail->method_type,
+                    'account_name' => $payoutDetail->account_name,
+                ],
                 $user->id
             );
+
+            return $payout;
         });
+
+        app(PayoutWorkflowService::class)->dispatchStatusEmail((int) $payout->id, 'pending');
 
         return [
             'success' => true,
-            'message' => 'Permintaan penarikan sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil diajukan melalui '.$data['method'].'. Menunggu verifikasi admin platform.',
+            'message' => 'Permintaan penarikan '.$payout->payout_code.' sebesar Rp '.number_format($amount, 0, ',', '.').' berhasil diajukan melalui '.$payout->method.'. Menunggu verifikasi admin platform.',
         ];
-    }
-
-    /**
-     * Get payout history.
-     *
-     * @return \Illuminate\Support\Collection
-     */
-    public function getPayoutHistory(int $userId)
-    {
-        return DB::table('payout_transactions')
-            ->where('user_id', $userId)
-            ->latest()
-            ->get();
     }
 
     /**
@@ -203,13 +197,6 @@ class PayoutService
      */
     public function getFrozenDisputeAmount(int $sellerId): float
     {
-        if (! Schema::hasTable('disputes')) {
-            return 0.0;
-        }
-
-        return (float) DB::table('disputes')
-            ->where('seller_id', $sellerId)
-            ->whereIn('status', ['pending', 'under_review'])
-            ->sum('amount');
+        return $this->balanceService->getFrozenDisputeAmount($sellerId);
     }
 }

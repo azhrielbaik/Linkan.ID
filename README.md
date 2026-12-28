@@ -30,7 +30,7 @@ Linkan.ID unifies three fragmented tools into a single self-hosted application:
 
 | Feature / Axis | Linkan.ID | Linktree / Lynk.id | Bitly / Generic Shorteners |
 | :--- | :--- | :--- | :--- |
-| **Platform Commission** | **0%** (Direct to your Midtrans merchant account) | 5% – 12% revenue cut | N/A (Links only) |
+| **Platform Commission** | Configurable via `platform_commission_percent` (default **5%** on manual payout) | 5% – 12% revenue cut | N/A (Links only) |
 | **Data Ownership** | **100% self-hosted** (SQLite/MySQL on your infra) | Proprietary cloud lock-in | Proprietary cloud lock-in |
 | **All-in-One Engine** | Bio-link + Digital Downloads + Shortlinks | Separate subscriptions needed | Shortlinks only |
 | **Payment Ecosystem** | Native Indonesian payments (QRIS, GoPay, VA) | Limited / overseas processors | None |

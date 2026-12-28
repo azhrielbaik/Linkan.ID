@@ -5,30 +5,146 @@ namespace App\Http\Controllers\PlatformAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\PayoutTransaction;
 use App\Models\PlatformSetting;
+use App\Services\PayoutWorkflowService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PayoutManagementController extends Controller
 {
-    /**
-     * Menampilkan daftar pengajuan penarikan dana dan riwayat payout global.
-     */
+    public function __construct(
+        private readonly PayoutWorkflowService $workflowService
+    ) {}
+
     public function index(Request $request)
+    {
+        $tab = $request->input('tab', 'all');
+        $search = $request->input('search');
+        $method = $request->input('method');
+        $startDate = $request->input('start_date') ?: $request->input('date', '');
+        $endDate = $request->input('end_date', '');
+
+        $payouts = $this->buildFilteredQuery($request)->paginate(15)->withQueryString();
+        $riskBadgesByPayout = $this->buildTableRiskBadges($payouts->getCollection());
+
+        $totalPendingCount = PayoutTransaction::where('status', 'pending')->count();
+        $totalPendingAmount = PayoutTransaction::where('status', 'pending')->sum('amount');
+
+        $totalProcessingCount = PayoutTransaction::where('status', 'processing')->count();
+        $totalOnHoldCount = PayoutTransaction::where('status', 'on_hold')->count();
+
+        $totalApprovedCount = PayoutTransaction::whereIn('status', ['approved', 'completed'])->count();
+        $totalApprovedAmount = PayoutTransaction::whereIn('status', ['approved', 'completed'])->sum('amount');
+
+        $totalRejectedCount = PayoutTransaction::where('status', 'rejected')->count();
+        $totalCancelledCount = PayoutTransaction::where('status', 'cancelled')->count();
+
+        $totalCommissionEarned = DB::table('platform_commissions')->sum('commission');
+        $commissionPercent = (float) PlatformSetting::get('platform_commission_percent', 5);
+
+        return view('platformadmin.payouts', compact(
+            'payouts',
+            'riskBadgesByPayout',
+            'tab',
+            'search',
+            'method',
+            'startDate',
+            'endDate',
+            'totalPendingCount',
+            'totalPendingAmount',
+            'totalProcessingCount',
+            'totalOnHoldCount',
+            'totalApprovedCount',
+            'totalApprovedAmount',
+            'totalRejectedCount',
+            'totalCancelledCount',
+            'totalCommissionEarned',
+            'commissionPercent'
+        ));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $rows = $this->buildFilteredQuery($request)->get();
+        $filename = 'rekonsiliasi-payout-'.now()->format('Ymd-His').'.csv';
+
+        $columns = [
+            'Kode Payout',
+            'Tanggal Pengajuan',
+            'Nama Seller',
+            'Email Seller',
+            'Metode',
+            'Bank',
+            'Nama Rekening',
+            'No. Rekening',
+            'Nominal Gross (IDR)',
+            'Komisi (%)',
+            'Komisi (IDR)',
+            'Nominal Net (IDR)',
+            'Status',
+            'No. Referensi Bank',
+            'Catatan Admin',
+            'Alasan Penolakan',
+            'Diproses Oleh',
+            'Selesai Pada',
+        ];
+
+        $callback = function () use ($rows, $columns) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, $columns);
+
+            foreach ($rows as $row) {
+                fputcsv($handle, [
+                    $this->safeCsvCell($row->payout_code ?: ('#'.$row->id)),
+                    $row->created_at?->format('Y-m-d H:i:s'),
+                    $this->safeCsvCell($row->user->name ?? '-'),
+                    $this->safeCsvCell($row->user->email ?? '-'),
+                    $this->safeCsvCell($row->method),
+                    $this->safeCsvCell($row->bank_name ?? '-'),
+                    $this->safeCsvCell($row->account_name ?? '-'),
+                    $this->safeCsvCell($row->account_number ?? '-'),
+                    (float) ($row->gross_amount ?? $row->amount),
+                    $row->commission_percent !== null ? (float) $row->commission_percent : '',
+                    (float) ($row->commission ?? 0),
+                    (float) $row->amount,
+                    $row->status,
+                    $this->safeCsvCell($row->reference_number ?? ''),
+                    $this->safeCsvCell($row->admin_notes ?? ''),
+                    $this->safeCsvCell($row->rejection_reason ?? ''),
+                    $this->safeCsvCell($row->processor->name ?? ''),
+                    $row->completed_at?->format('Y-m-d H:i:s') ?? '',
+                ]);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->streamDownload($callback, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function buildFilteredQuery(Request $request): Builder
     {
         $query = PayoutTransaction::with(['user', 'processor'])->latest();
 
-        // Filter Tab Status
         $tab = $request->input('tab', 'all');
-        if (in_array($tab, ['pending', 'approved', 'rejected'])) {
-            $query->where('status', $tab);
-        }
+        match ($tab) {
+            'pending', 'processing', 'on_hold', 'rejected', 'cancelled' => $query->where('status', $tab),
+            'completed', 'approved' => $query->whereIn('status', ['approved', 'completed']),
+            default => null,
+        };
 
-        // Filter Pencarian (Seller name, email, account_name, account_number)
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
-                $q->where('account_name', 'like', "%{$search}%")
+                $q->where('payout_code', 'like', "%{$search}%")
+                    ->orWhere('reference_number', 'like', "%{$search}%")
+                    ->orWhere('account_name', 'like', "%{$search}%")
                     ->orWhere('account_number', 'like', "%{$search}%")
                     ->orWhere('method', 'like', "%{$search}%")
                     ->orWhereHas('user', function ($uq) use ($search) {
@@ -38,12 +154,10 @@ class PayoutManagementController extends Controller
             });
         }
 
-        // Filter Metode Pembayaran
         if ($method = $request->input('method')) {
             $query->where('method', $method);
         }
 
-        // Filter Tanggal
         $startDate = $request->input('start_date') ?: $request->input('date', '');
         $endDate = $request->input('end_date', '');
 
@@ -56,41 +170,156 @@ class PayoutManagementController extends Controller
             $query->whereDate('created_at', '<=', $endDate);
         }
 
-        $payouts = $query->paginate(15)->withQueryString();
-
-        // Ringkasan Statistik
-        $totalPendingCount = PayoutTransaction::where('status', 'pending')->count();
-        $totalPendingAmount = PayoutTransaction::where('status', 'pending')->sum('amount');
-
-        $totalApprovedCount = PayoutTransaction::where('status', 'approved')->count();
-        $totalApprovedAmount = PayoutTransaction::where('status', 'approved')->sum('amount');
-
-        $totalRejectedCount = PayoutTransaction::where('status', 'rejected')->count();
-
-        $totalCommissionEarned = DB::table('platform_commissions')->sum('commission');
-        $commissionPercent = (float) PlatformSetting::get('platform_commission_percent', 5);
-
-        return view('platformadmin.payouts', compact(
-            'payouts',
-            'tab',
-            'search',
-            'method',
-            'startDate',
-            'endDate',
-            'totalPendingCount',
-            'totalPendingAmount',
-            'totalApprovedCount',
-            'totalApprovedAmount',
-            'totalRejectedCount',
-            'totalCommissionEarned',
-            'commissionPercent'
-        ));
+        return $query;
     }
 
     /**
-     * Menyetujui (Approve) permohonan penarikan dana.
+     * @return array<int, array<int, array{label: string, tone: string}>>
      */
-    public function approve(Request $request, $id)
+    private function buildTableRiskBadges($payouts): array
+    {
+        $sellerIds = $payouts->pluck('user_id')->filter()->unique()->values()->all();
+        if (empty($sellerIds)) {
+            return [];
+        }
+
+        $disputeCounts = Schema::hasTable('disputes')
+            ? DB::table('disputes')
+                ->whereIn('seller_id', $sellerIds)
+                ->whereIn('status', ['pending', 'under_review'])
+                ->groupBy('seller_id')
+                ->selectRaw('seller_id, COUNT(*) as total')
+                ->pluck('total', 'seller_id')
+                ->all()
+            : [];
+
+        $payoutDetailUpdated = Schema::hasTable('user_payout_details')
+            ? DB::table('user_payout_details')
+                ->whereIn('user_id', $sellerIds)
+                ->pluck('updated_at', 'user_id')
+                ->all()
+            : [];
+
+        $badges = [];
+        foreach ($payouts as $payout) {
+            $items = [];
+            if ($payout->user && $payout->user->isSuspended()) {
+                $items[] = ['label' => 'Akun Tersuspend', 'tone' => 'danger'];
+            }
+            if (($disputeCounts[$payout->user_id] ?? 0) > 0) {
+                $items[] = ['label' => 'Sengketa Aktif ('.$disputeCounts[$payout->user_id].')', 'tone' => 'danger'];
+            }
+            $updatedRaw = $payoutDetailUpdated[$payout->user_id] ?? null;
+            if ($updatedRaw && $payout->created_at) {
+                $updatedAt = \Carbon\Carbon::parse($updatedRaw);
+                $hoursDiff = $updatedAt->diffInHours($payout->created_at, false);
+                if ($hoursDiff >= 0 && $hoursDiff < 24) {
+                    $items[] = ['label' => 'Rekening <24j', 'tone' => 'warning'];
+                }
+            }
+            $badges[$payout->id] = $items;
+        }
+
+        return $badges;
+    }
+
+    private function safeCsvCell(mixed $value): string
+    {
+        $str = (string) $value;
+        if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$str;
+        }
+
+        return $str;
+    }
+
+    public function show(int $id)
+    {
+        $payout = PayoutTransaction::with(['user', 'processor', 'statusLogs.actor'])->findOrFail($id);
+        $proofUrl = ! empty($payout->transfer_proof) ? route('platform-admin.payouts.proof', $payout->id) : null;
+
+        return response()->json([
+            'success' => true,
+            'payout' => $this->workflowService->formatDetailPayload($payout, $proofUrl),
+        ]);
+    }
+
+    public function downloadProof(int $id)
+    {
+        $payout = PayoutTransaction::findOrFail($id);
+
+        return $this->workflowService->downloadProof($payout);
+    }
+
+    public function startProcessing(int $id)
+    {
+        try {
+            $payout = $this->workflowService->startProcessing($id, Auth::user());
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $code = $payout->payout_code ?: ('#'.$payout->id);
+
+        return back()->with('success', "Payout {$code} sekarang berstatus Sedang Diproses.");
+    }
+
+    public function hold(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'admin_notes' => 'required|string|max:1000',
+        ], [
+            'admin_notes.required' => 'Alasan/catatan penahanan dana wajib diisi.',
+        ]);
+
+        try {
+            $payout = $this->workflowService->holdByAdmin($id, Auth::user(), $validated['admin_notes']);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $code = $payout->payout_code ?: ('#'.$payout->id);
+
+        return back()->with('success', "Payout {$code} berhasil ditahan sementara dan catatan telah dikirim ke seller.");
+    }
+
+    public function complete(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'admin_password' => 'required|string',
+            'reference_number' => 'required|string|max:120',
+            'transfer_proof' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'admin_notes' => 'nullable|string|max:1000',
+        ], [
+            'admin_password.required' => 'Password admin wajib dimasukkan untuk menyelesaikan transfer.',
+            'reference_number.required' => 'Nomor referensi transfer bank wajib diisi.',
+            'transfer_proof.required' => 'Bukti transfer (JPG, PNG, atau PDF maks. 5 MB) wajib diunggah.',
+            'transfer_proof.mimes' => 'Bukti transfer hanya mendukung format JPG, JPEG, PNG, atau PDF.',
+            'transfer_proof.max' => 'Ukuran bukti transfer maksimal 5 MB.',
+        ]);
+
+        if (! Hash::check($validated['admin_password'], Auth::user()->password)) {
+            return back()->with('error', __('platform.invalid_payout_password'));
+        }
+
+        try {
+            $payout = $this->workflowService->completeByAdmin(
+                $id,
+                Auth::user(),
+                $validated['reference_number'],
+                $request->file('transfer_proof'),
+                $validated['admin_notes'] ?? null
+            );
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $code = $payout->payout_code ?: ('#'.$payout->id);
+
+        return back()->with('success', "Payout {$code} selesai ditransfer dan bukti transfer sudah tersedia bagi seller.");
+    }
+
+    public function approve(Request $request, int $id)
     {
         $request->validate([
             'admin_password' => 'required|string',
@@ -98,155 +327,34 @@ class PayoutManagementController extends Controller
             'admin_password.required' => 'Password admin wajib dimasukkan untuk mengonfirmasi persetujuan penarikan dana.',
         ]);
 
-        if ((bool) PlatformSetting::get('freeze_payouts', 0)) {
-            return back()->with('error', 'Pencairan dana tidak dapat disetujui karena mode "Freeze Payouts" sedang aktif di Pengaturan Platform. Nonaktifkan status pembekuan terlebih dahulu jika ingin memproses dana.');
-        }
-
         if (! Hash::check($request->input('admin_password'), Auth::user()->password)) {
             return back()->with('error', __('platform.invalid_payout_password'));
         }
 
-        $adminId = Auth::id();
-
         try {
-            $payoutData = DB::transaction(function () use ($id, $adminId) {
-                // Kunci baris payout secara eksklusif (SELECT ... FOR UPDATE) untuk mencegah race condition / double approval
-                $payout = PayoutTransaction::where('id', $id)->lockForUpdate()->first();
-
-                if (! $payout) {
-                    throw new \Exception('Permintaan payout tidak ditemukan.');
-                }
-
-                if ($payout->status !== 'pending') {
-                    throw new \Exception('Permintaan payout ini sudah diproses sebelumnya.');
-                }
-
-                $commissionPercent = (float) PlatformSetting::get('platform_commission_percent', 5);
-                $grossAmount = $payout->gross_amount ?? ($commissionPercent < 100 ? ($payout->amount / (1 - ($commissionPercent / 100))) : $payout->amount);
-                $commission = $payout->commission > 0 ? $payout->commission : ($grossAmount * ($commissionPercent / 100));
-
-                // Update status payout
-                $payout->update([
-                    'status' => 'approved',
-                    'processed_at' => now(),
-                    'processed_by' => $adminId,
-                ]);
-
-                // Catat komisi ke tabel platform_commissions
-                DB::table('platform_commissions')->insert([
-                    'seller_id' => $payout->user_id,
-                    'platform_admin_id' => $adminId,
-                    'amount' => $grossAmount,
-                    'commission' => $commission,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                // Tambahkan komisi ke saldo admin platform
-                DB::table('users')->where('id', $adminId)->increment('balance', $commission);
-
-                return [
-                    'payout' => $payout,
-                    'gross_amount' => $grossAmount,
-                    'commission' => $commission,
-                ];
-            });
-        } catch (\Exception $e) {
+            $payout = $this->workflowService->approveLegacyByAdmin($id, Auth::user());
+        } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        $payout = $payoutData['payout'];
-        $grossAmount = $payoutData['gross_amount'];
-        $commission = $payoutData['commission'];
-
-        // Catat Log Aktivitas
-        \App\Services\ActivityLogger::log(
-            'approve_payout',
-            'Menyetujui penarikan dana Rp '.number_format($payout->amount, 0, ',', '.')." ke {$payout->account_name} ({$payout->method})",
-            [
-                'payout_id' => $payout->id,
-                'seller_id' => $payout->user_id,
-                'net_amount' => $payout->amount,
-                'gross_amount' => $grossAmount,
-                'commission' => $commission,
-                'method' => $payout->method,
-                'account_name' => $payout->account_name,
-                'account_number' => $payout->account_number,
-            ]
-        );
-
-        \App\Services\PlatformAdminService::clearNotificationsCache();
-
-        return back()->with('success', 'Permintaan penarikan sebesar Rp '.number_format($payout->amount, 0, ',', '.').' berhasil disetujui.');
+        return back()->with('success', 'Permintaan penarikan sebesar Rp '.number_format((float) $payout->amount, 0, ',', '.').' berhasil disetujui.');
     }
 
-    /**
-     * Menolak (Reject) permohonan penarikan dana & mengembalikan saldo ke seller.
-     */
-    public function reject(Request $request, $id)
+    public function reject(Request $request, int $id)
     {
-        $request->validate([
+        $validated = $request->validate([
             'rejection_reason' => 'required|string|max:1000',
         ], [
             'rejection_reason.required' => 'Alasan penolakan wajib diisi.',
         ]);
 
-        $adminId = Auth::id();
-        $reason = $request->input('rejection_reason');
-
         try {
-            $payoutData = DB::transaction(function () use ($id, $adminId, $reason) {
-                // Kunci baris payout secara eksklusif (SELECT ... FOR UPDATE) untuk mencegah race condition / double refund
-                $payout = PayoutTransaction::where('id', $id)->lockForUpdate()->first();
-
-                if (! $payout) {
-                    throw new \Exception('Permintaan payout tidak ditemukan.');
-                }
-
-                if ($payout->status !== 'pending') {
-                    throw new \Exception('Permintaan payout ini sudah diproses sebelumnya.');
-                }
-
-                $commissionPercent = (float) PlatformSetting::get('platform_commission_percent', 5);
-                $refundAmount = $payout->gross_amount ?? ($commissionPercent < 100 ? ($payout->amount / (1 - ($commissionPercent / 100))) : $payout->amount);
-
-                // Update status payout jadi rejected
-                $payout->update([
-                    'status' => 'rejected',
-                    'rejection_reason' => $reason,
-                    'processed_at' => now(),
-                    'processed_by' => $adminId,
-                ]);
-
-                // Kembalikan saldo yang di-hold ke seller
-                DB::table('users')->where('id', $payout->user_id)->increment('balance', $refundAmount);
-
-                return [
-                    'payout' => $payout,
-                    'refund_amount' => $refundAmount,
-                ];
-            });
-        } catch (\Exception $e) {
+            $payout = $this->workflowService->rejectByAdmin($id, Auth::user(), $validated['rejection_reason']);
+        } catch (\DomainException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        $payout = $payoutData['payout'];
-        $refundAmount = $payoutData['refund_amount'];
-
-        // Catat Log Aktivitas
-        \App\Services\ActivityLogger::log(
-            'reject_payout',
-            'Menolak penarikan dana Rp '.number_format($payout->amount, 0, ',', '.')." ke {$payout->account_name}. Alasan: {$reason}",
-            [
-                'payout_id' => $payout->id,
-                'seller_id' => $payout->user_id,
-                'refund_amount' => $refundAmount,
-                'method' => $payout->method,
-                'rejection_reason' => $reason,
-            ]
-        );
-
-        \App\Services\PlatformAdminService::clearNotificationsCache();
+        $refundAmount = (float) ($payout->gross_amount ?? $payout->amount);
 
         return back()->with('success', 'Permintaan penarikan berhasil ditolak. Saldo Rp '.number_format($refundAmount, 0, ',', '.').' telah dikembalikan ke akun seller.');
     }

@@ -1,17 +1,33 @@
 @extends("admin_seller.layouts.app")
 
-@section("page_title", __('admin.form'))
+@section("page_title", __('admin.withdraw_funds'))
 
 @push("styles")
-<link rel="stylesheet" href="{{ asset('css/pages/withdraw-form.css') }}">
+<link rel="stylesheet" href="{{ asset('css/pages/withdraw-form.css') }}?v={{ file_exists(public_path('css/pages/withdraw-form.css')) ? filemtime(public_path('css/pages/withdraw-form.css')) : time() }}">
 @endpush
 
 @section("content")
-<div class="dashboard-withdraw-page">
+@php
+    $available = (float) ($currentEarnings ?? 0);
+    $minAmount = (float) ($minWithdraw ?? 10000);
+    $feePercent = (float) ($commissionPercent ?? 5);
+    $canWithdraw = $available >= $minAmount;
+    $halfAmount = floor($available / 2);
+@endphp
 
-<div class="withdraw-card">
-        <h2>{{ __('admin.withdraw_funds') }}</h2>
-        <p>{{ __('admin.current_balance') }} Rp {{ number_format($currentEarnings ?? 0, 0, ',', '.') }}</p>
+<div class="dashboard-withdraw-page">
+    <div class="withdraw-card">
+        <div class="withdraw-header">
+            <h2>{{ __('admin.withdraw_funds') }}</h2>
+            <p class="withdraw-subtitle">
+                {{ __('admin.current_balance') }}
+                <span class="withdraw-balance-value">Rp {{ number_format($available, 0, ',', '.') }}</span>
+            </p>
+        </div>
+
+        @if(session('error'))
+            <div class="alert-danger">{{ session('error') }}</div>
+        @endif
 
         @if ($errors->any())
             <div class="alert-danger">
@@ -23,139 +39,127 @@
             </div>
         @endif
 
-        <form action="{{ route('admin.payout.withdraw.process') }}" method="POST">
-            @csrf
-            <div class="form-group">
-                <label for="amount">{{ __('admin.amount_to_withdraw') }}</label>
-                <div class="input-wrapper">
-                    <span class="currency-prefix"></span>
-                    <input style="width: calc(100% - 20px); padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; box-sizing: border-box;" type="text" id="amount" name="amount" placeholder="Rp 0" required
-                        value="{{ old('amount_raw') ? 'Rp ' . number_format(old('amount_raw'), 0, ',', '.') : '' }}"
-                        autocomplete="off">
-                    <input type="hidden" id="amount_raw" name="amount_raw" value="{{ old('amount_raw') }}">
-                </div>
-                <small style="color: #64748b; font-size: 12px; margin-top: 4px; display: block;">
-                    * Minimum penarikan: <strong>Rp {{ number_format($minWithdraw ?? 10000, 0, ',', '.') }}</strong> | Potongan komisi platform: <strong>{{ $commissionPercent ?? 5 }}%</strong>
-                </small>
+        @if(!$canWithdraw)
+            <div class="payout-notice">
+                <strong>Saldo belum mencukupi batas minimum penarikan.</strong><br>
+                Minimum penarikan saat ini adalah <strong>Rp {{ number_format($minAmount, 0, ',', '.') }}</strong>.
+                @if(!$payoutDetail)
+                    Anda tetap dapat <a href="{{ route('admin.payout.method') }}" style="color: #C2410C; font-weight: 700;">mengatur metode penarikan sekarang</a> agar siap dipakai saat saldo mencukupi.
+                @endif
             </div>
-            
+        @endif
 
-         <div class="form-group">
-    <label for="method">{{ __('admin.withdrawal_method') }}</label>
-    <input
-        type="text"
-        id="method"
-        name="method"
-        class="form-control"
-        value="{{ old('method', $payoutDetail->method_type ?? '-') }}"
-        readonly
-        style="width: calc(100% - 20px); padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; box-sizing: border-box;"
-    >
-</div>
+        <form action="{{ route('admin.payout.withdraw.process') }}" method="POST" data-payout-form>
+            @csrf
 
+            <div class="form-group">
+                <label for="amount">{{ __('admin.amount_to_withdraw') }} <span class="payout-required">*</span></label>
+                <input
+                    type="text"
+                    id="amount"
+                    name="amount"
+                    class="form-control"
+                    placeholder="Rp 0"
+                    value="{{ old('amount_raw') ? 'Rp ' . number_format((float) old('amount_raw'), 0, ',', '.') : '' }}"
+                    autocomplete="off"
+                    inputmode="numeric"
+                    data-withdraw-amount
+                    data-commission-percent="{{ $feePercent }}"
+                    required
+                >
+                <input type="hidden" id="amount_raw" name="amount_raw" value="{{ old('amount_raw') }}" data-withdraw-amount-raw>
+                <small class="payout-hint">
+                    Minimum penarikan: <strong>Rp {{ number_format($minAmount, 0, ',', '.') }}</strong> | Potongan komisi platform: <strong>{{ $feePercent }}%</strong>
+                </small>
 
-           <div class="form-group" id="account-detail-group">
-    <label for="account_detail">{{ __('admin.account_number_phone') }}</label>
-    <input
-        type="text"
-        id="account_detail"
-        name="account_detail"
-        class="form-control"
-        placeholder="{{ __('admin.account_number_placeholder') }}"
-        style="width: calc(100% - 20px); padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; box-sizing: border-box;"
-        value="{{ old('account_detail', $payoutDetail->account_number ?? '') }}"
-        readonly
-        required
-    >
-</div>
+                @if($canWithdraw)
+                    <div class="quick-amount-row">
+                        <button type="button" class="quick-amount-btn" data-quick-amount="{{ (int) $minAmount }}">Min (Rp {{ number_format($minAmount, 0, ',', '.') }})</button>
+                        @if($halfAmount >= $minAmount)
+                            <button type="button" class="quick-amount-btn" data-quick-amount="{{ (int) $halfAmount }}">50%</button>
+                        @endif
+                        <button type="button" class="quick-amount-btn" data-quick-amount="{{ (int) floor($available) }}">Tarik Semua</button>
+                    </div>
+                @endif
+            </div>
 
+            @if($payoutDetail)
+                <div class="form-group">
+                    <label>{{ __('admin.withdrawal_method') }}</label>
+                    <div class="saved-method-box">
+                        <div class="saved-method-info">
+                            <div class="saved-method-icon">
+                                <i class="fas {{ $payoutDetail->method_type === 'Bank' ? 'fa-university' : 'fa-wallet' }}"></i>
+                            </div>
+                            <div>
+                                <div class="saved-method-title">
+                                    {{ $payoutDetail->method_type }}{{ $payoutDetail->bank_name ? ' — ' . $payoutDetail->bank_name : '' }}
+                                </div>
+                                <div class="saved-method-meta">
+                                    {{ $payoutDetail->account_number }} · a.n. {{ $payoutDetail->account_name }}
+                                </div>
+                            </div>
+                        </div>
+                        <a href="{{ route('admin.payout.method') }}" class="saved-method-change">Ganti</a>
+                    </div>
+                    <small class="payout-hint">Dana akan dikirim ke rekening tersimpan di atas.</small>
+                </div>
+            @else
+                <div class="payout-notice" style="margin-bottom: 16px;">
+                    Belum ada metode penarikan tersimpan. Pilih metode di bawah ini — rekening akan otomatis tersimpan untuk penarikan berikutnya.
+                </div>
 
-            <input type="hidden" id="account_name_hidden" name="account_name" value="{{ old('account_name', $payoutDetail->account_name ?? '') }}">
+                @include('admin_seller.features.payouts.partials._method-fields', [
+                    'methodFieldName' => 'method',
+                    'accountFieldName' => 'account_detail',
+                    'payoutDetail' => null,
+                ])
+            @endif
 
-            <div class="form-group" id="bank_name_group" style="display: none;">
-                <label for="bank_name">{{ __('admin.bank_name') }}</label>
-                <input type="text" id="bank_name" name="bank_name" class="form-control" value="{{ old('bank_name', $payoutDetail->bank_name ?? '') }}" placeholder="{{ __('admin.bank_name_placeholder') }}">
+            <div class="payout-estimate-box">
+                <div class="estimate-row">
+                    <span>Nominal Penarikan</span>
+                    <span data-estimate-gross>Rp 0</span>
+                </div>
+                <div class="estimate-row">
+                    <span>Biaya Platform ({{ $feePercent }}%)</span>
+                    <span class="estimate-fee" data-estimate-fee>-Rp 0</span>
+                </div>
+                <div class="estimate-row">
+                    <span>Estimasi Diterima (Net)</span>
+                    <span data-estimate-net>Rp 0</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="current_password">Kata Sandi Akun <span class="payout-required">*</span></label>
+                <div class="password-input-wrap">
+                    <input
+                        type="password"
+                        id="current_password"
+                        name="current_password"
+                        class="form-control"
+                        placeholder="Konfirmasi kata sandi untuk mengajukan penarikan"
+                        autocomplete="current-password"
+                        required
+                    >
+                    <button type="button" class="payout-password-toggle" data-toggle-password="current_password" aria-label="Lihat kata sandi">
+                        <i class="far fa-eye"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="form-actions">
-                <button type="submit">{{ __('admin.withdraw_now') }}</button>
-                <button type="button" onclick="window.history.back()" class="btn-cancel">{{ __('admin.cancel') }}</button>
+                <button type="submit" class="btn-submit" {{ $canWithdraw ? '' : 'disabled' }}>
+                    {{ __('admin.withdraw_now') }}
+                </button>
+                <a href="{{ route('admin.payout.index') }}" class="btn-cancel">{{ __('admin.cancel') }}</a>
             </div>
         </form>
     </div>
-
 </div>
 @endsection
 
 @push("scripts")
-<script>
-// Format currency Rupiah
-                function formatRupiah(angka) {
-                    var number_string = angka.replace(/[^,\d]/g, '').toString(),
-                        split = number_string.split(','),
-                        sisa = split[0].length % 3,
-                        rupiah = split[0].substr(0, sisa),
-                        ribuan = split[0].substr(sisa).match(/\d{3}/gi);
-
-                    if (ribuan) {
-                        separator = sisa ? '.' : '';
-                        rupiah += separator + ribuan.join('.');
-                    }
-
-                    rupiah = split[1] != undefined ? rupiah + ',' + split[1] : rupiah;
-                    return 'Rp ' + rupiah;
-                }
-
-                function unformatRupiah(rupiah) {
-                    return rupiah.replace(/[^\d]/g, '');
-                }
-
-                // Amount input formatting
-                const amountInput = document.getElementById('amount');
-                const amountRaw = document.getElementById('amount_raw');
-
-                amountInput.addEventListener('input', function(e) {
-                    let value = e.target.value;
-                    let unformatted = unformatRupiah(value);
-                    
-                    if (unformatted !== '') {
-                        let formatted = formatRupiah(unformatted);
-                        e.target.value = formatted;
-                        amountRaw.value = unformatted;
-                    } else {
-                        e.target.value = '';
-                        amountRaw.value = '';
-                    }
-                });
-
-                amountInput.addEventListener('blur', function(e) {
-                    let value = e.target.value;
-                    if (value === '' || value === 'Rp ') {
-                        e.target.value = '';
-                        amountRaw.value = '';
-                    }
-                });
-
-document.addEventListener('DOMContentLoaded', function() {
-            const methodSelect = document.getElementById('method');
-            const bankNameGroup = document.getElementById('bank_name_group');
-            const bankNameInput = document.getElementById('bank_name');
-
-            function toggleBankNameField() {
-                if (methodSelect.value === 'Bank') {
-                    bankNameGroup.style.display = 'block';
-                    bankNameInput.setAttribute('required', 'required');
-                } else {
-                    bankNameGroup.style.display = 'none';
-                    bankNameInput.removeAttribute('required');
-                }
-            }
-
-            // Initial check on page load
-            toggleBankNameField();
-
-            // Add event listener for changes
-            methodSelect.addEventListener('change', toggleBankNameField);
-        });
-</script>
+<script src="{{ asset('js/seller-payout-forms.js') }}?v={{ file_exists(public_path('js/seller-payout-forms.js')) ? filemtime(public_path('js/seller-payout-forms.js')) : time() }}"></script>
 @endpush

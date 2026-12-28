@@ -17,7 +17,8 @@ class SavePayoutMethodRequest extends FormRequest
             'method_type' => 'required|string|in:Bank,DANA,ShopeePay',
             'account_name' => 'required|string|max:255',
             'account_number' => 'required|string|max:255',
-            'bank_name' => 'nullable|string|max:255',
+            'bank_name' => 'required_if:method_type,Bank|nullable|string|max:255',
+            'current_password' => 'required|string',
         ];
     }
 }

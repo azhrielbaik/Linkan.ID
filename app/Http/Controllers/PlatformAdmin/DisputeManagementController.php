@@ -189,7 +189,7 @@ class DisputeManagementController extends Controller
 
             // Sinkronkan saldo seller agar bersih dari nominal transaksi yang di-refund
             if ($dispute->seller_id) {
-                app(\App\Services\AdminSeller\PayoutService::class)->getPayoutOverview($dispute->seller);
+                app(\App\Services\AdminSeller\SellerBalanceService::class)->syncCachedBalance((int) $dispute->seller_id);
             }
 
             ActivityLogger::log(
@@ -246,7 +246,7 @@ class DisputeManagementController extends Controller
 
             // Sinkronkan saldo seller agar dana yang ditahan kembali dapat ditarik
             if ($dispute->seller_id) {
-                app(\App\Services\AdminSeller\PayoutService::class)->getPayoutOverview($dispute->seller);
+                app(\App\Services\AdminSeller\SellerBalanceService::class)->syncCachedBalance((int) $dispute->seller_id);
             }
 
             ActivityLogger::log(

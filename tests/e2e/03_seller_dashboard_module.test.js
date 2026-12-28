@@ -160,11 +160,8 @@ export async function runSellerDashboardModule() {
             await page.goto(`${BASE_URL}/id/admin/payout/method`);
             await page.waitForLoadState('networkidle');
 
-            await page.goto(`${BASE_URL}/id/admin/payout/history`);
-            await page.waitForLoadState('networkidle');
-
-            await screenshot('06_payout_history');
-            return 'Payout dashboard, withdraw form, method form, and history operational';
+            await screenshot('06_payout_dashboard');
+            return 'Payout dashboard, withdraw form, and method form operational';
         });
 
         // 7. Support Tickets Hub

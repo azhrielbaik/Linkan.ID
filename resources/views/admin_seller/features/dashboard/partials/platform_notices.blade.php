@@ -8,48 +8,41 @@
         <div class="platform-notices-heading-group">
             <h3 id="platformNoticesHeading">Pemberitahuan Admin Platform</h3>
             @if($noticesCount > 0)
-                <span class="platform-notices-count">{{ $noticesCount }}</span>
+                <span class="platform-notices-count" aria-label="{{ $noticesCount }} pemberitahuan">{{ $noticesCount }}</span>
             @endif
         </div>
     </div>
 
-    @if($noticesCount === 0)
-        <div class="platform-notices-empty">
-            <i class="fas fa-circle-check" aria-hidden="true"></i>
-            <p class="platform-notices-empty-title">Semua dalam kondisi aman</p>
-            <p class="platform-notices-empty-desc">Belum ada pengumuman, peringatan, atau penahanan dana dari Admin Platform.</p>
-        </div>
-    @else
-        <div class="platform-notices-grid">
-            @foreach($noticesList as $notice)
-                <button type="button"
-                        class="platform-notice-card is-{{ $notice['severity'] }}"
-                        data-notice-card="1"
-                        data-notice-payload='@json($notice)'>
-                    <div class="platform-notice-top">
-                        <span class="platform-notice-icon is-{{ $notice['severity'] }}" aria-hidden="true">
-                            <i class="{{ $notice['icon'] }}"></i>
-                        </span>
-                        <span class="platform-notice-badge is-{{ $notice['severity'] }}">
-                            {{ $notice['category'] }}
-                        </span>
-                    </div>
+    <div class="platform-notices-list">
+        @forelse($noticesList as $notice)
+            <button type="button"
+                    class="platform-notice-row"
+                    data-notice-card="1"
+                    data-notice-payload='@json($notice)'>
+                <span class="platform-notice-icon is-{{ $notice['severity'] }}" aria-hidden="true">
+                    <i class="{{ $notice['icon'] }}"></i>
+                </span>
 
-                    <h4 class="platform-notice-title">{{ $notice['title'] }}</h4>
-                    <p class="platform-notice-summary">{{ $notice['summary'] }}</p>
+                <span class="platform-notice-content">
+                    <span class="platform-notice-title">{{ $notice['title'] }}</span>
+                    <span class="platform-notice-meta">
+                        <span class="platform-notice-category is-{{ $notice['severity'] }}">{{ $notice['category'] }}</span>
+                        <span class="platform-notice-dot" aria-hidden="true">&middot;</span>
+                        <span>{{ $notice['time_ago'] }}</span>
+                    </span>
+                </span>
 
-                    <div class="platform-notice-footer">
-                        <span class="platform-notice-time">
-                            <i class="far fa-clock" aria-hidden="true"></i> {{ $notice['time_ago'] }}
-                        </span>
-                        <span class="platform-notice-cta">
-                            Selengkapnya <i class="fas fa-chevron-right" aria-hidden="true"></i>
-                        </span>
-                    </div>
-                </button>
-            @endforeach
-        </div>
-    @endif
+                <span class="platform-notice-arrow" aria-hidden="true">
+                    <i class="fas fa-chevron-right"></i>
+                </span>
+            </button>
+        @empty
+            <div class="platform-notices-empty">
+                <i class="fas fa-circle-check" aria-hidden="true"></i>
+                <span>Semua dalam kondisi aman</span>
+            </div>
+        @endforelse
+    </div>
 </section>
 
 <dialog id="platformNoticeModal" class="platform-notice-dialog" aria-labelledby="platformNoticeModalTitle">
@@ -81,4 +74,3 @@
         </div>
     </div>
 </dialog>
-

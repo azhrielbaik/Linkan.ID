@@ -33,32 +33,9 @@ class DashboardService
         $lifetimeOrders = (int) ($transactionStats->lifetime_orders ?? 0);
         $totalSales = (float) ($transactionStats->total_sales ?? 0);
 
-        // Consolidated single query for payout transactions
-        $payoutStats = DB::table('payout_transactions')
-            ->where('user_id', $user->id)
-            ->selectRaw("
-                COALESCE(SUM(CASE WHEN status IN ('approved', 'completed') THEN COALESCE(gross_amount, amount) ELSE 0 END), 0) as approved_gross,
-                COALESCE(SUM(CASE WHEN status = 'pending' THEN COALESCE(gross_amount, amount) ELSE 0 END), 0) as pending_gross
-            ")
-            ->first();
-
-        $approvedGross = (float) ($payoutStats->approved_gross ?? 0);
-        $pendingGross = (float) ($payoutStats->pending_gross ?? 0);
-
-        // Saldo yang tersedia: pendapatan kotor penjualan dikurangi payout yang approved dan pending
-        // Transaksi payout yang berstatus 'rejected' tidak dihitung sebagai pengurang sehingga otomatis kembali ke user
-        $availableBalance = max(0, $totalSales - $approvedGross - $pendingGross);
-
-        // Self-healing: sinkronkan nilai users.balance jika terjadi inkonsistensi
-        $currentBalance = (float) (DB::table('users')->where('id', $user->id)->value('balance') ?? 0);
-        if ($currentBalance != $availableBalance) {
-            DB::table('users')
-                ->where('id', $user->id)
-                ->update(['balance' => $availableBalance]);
-            $currentBalance = $availableBalance;
-        }
-
-        $totalEarnings = $availableBalance;
+        // Read-only balance calculation from single source of truth (never writes users.balance on GET)
+        $balanceBreakdown = app(SellerBalanceService::class)->getBreakdown((int) $user->id);
+        $totalEarnings = $balanceBreakdown['available_balance'];
 
         $appearance = \App\Models\Appearance::where('user_id', $user->id)->first();
         $totalShortlinks = \App\Models\Shortlink::where('user_id', $user->id)->count();
@@ -279,8 +256,8 @@ class DashboardService
                 'meta' => "Payout #{$payout->id} • {$amountFormatted}",
                 'time_ago' => $updatedAt->diffForHumans(),
                 'timestamp' => $updatedAt->timestamp,
-                'action_label' => 'Riwayat Payout',
-                'action_url' => route('admin.payout.history'),
+                'action_label' => 'Detail Payout',
+                'action_url' => route('admin.payout.show', $payout->id),
             ];
         }
 
@@ -449,20 +426,51 @@ class DashboardService
 
         foreach ($payouts as $p) {
             $timeAgo = \Carbon\Carbon::parse($p->updated_at)->diffForHumans();
-            $isCompleted = in_array($p->status, ['completed', 'success', 'approved']);
+            $amountFormatted = 'Rp '.number_format((float) $p->amount, 0, ',', '.');
+
+            [$notifStatus, $notifTitle, $notifMessage] = match ($p->status) {
+                'completed', 'success', 'approved' => [
+                    'success',
+                    'Penarikan Dana Berhasil',
+                    "Penarikan {$amountFormatted} ke {$p->method} berhasil",
+                ],
+                'pending' => [
+                    'pending',
+                    'Pengajuan Menunggu Verifikasi',
+                    "Penarikan {$amountFormatted} ke {$p->method} sedang menunggu verifikasi admin",
+                ],
+                'processing' => [
+                    'processing',
+                    'Penarikan Sedang Diproses',
+                    "Penarikan {$amountFormatted} ke {$p->method} sedang diproses tim keuangan",
+                ],
+                'on_hold', 'hold' => [
+                    'on_hold',
+                    'Penarikan Ditahan Sementara',
+                    "Penarikan {$amountFormatted} ditahan sementara oleh admin",
+                ],
+                'cancelled' => [
+                    'cancelled',
+                    'Penarikan Dibatalkan',
+                    "Penarikan {$amountFormatted} telah dibatalkan",
+                ],
+                default => [
+                    'rejected',
+                    'Penarikan Dana Ditolak',
+                    "Penarikan {$amountFormatted} ditolak",
+                ],
+            };
 
             $notifications[] = [
                 'id' => 'pay_'.$p->id,
                 'type' => 'payout',
-                'status' => $isCompleted ? 'success' : 'rejected',
-                'title' => $isCompleted ? 'Penarikan Dana Berhasil' : 'Penarikan Dana Gagal',
-                'message' => $isCompleted
-                    ? 'Penarikan Rp '.number_format($p->amount, 0, ',', '.')." ke {$p->method} berhasil"
-                    : 'Penarikan Rp '.number_format($p->amount, 0, ',', '.').' ditolak',
+                'status' => $notifStatus,
+                'title' => $notifTitle,
+                'message' => $notifMessage,
                 'amount' => (float) $p->amount,
                 'method' => $p->method,
                 'avatar_url' => null,
-                'url' => route('admin.payout.history'),
+                'url' => route('admin.payout.show', $p->id),
                 'time_ago' => $timeAgo,
                 'timestamp' => strtotime($p->updated_at),
             ];

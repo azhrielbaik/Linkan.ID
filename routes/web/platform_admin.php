@@ -54,8 +54,14 @@ Route::prefix('platform-admin')->name('platform-admin.')->middleware(['auth', 'p
 
     // Manajemen Payout
     Route::get('/payouts', [PayoutManagementController::class, 'index'])->middleware('permission:payouts.view')->name('payouts.index');
-    Route::post('/payouts/{id}/approve', [PayoutManagementController::class, 'approve'])->middleware(['permission:payouts.approve', 'throttle:15,1'])->name('payouts.approve');
-    Route::post('/payouts/{id}/reject', [PayoutManagementController::class, 'reject'])->middleware(['permission:payouts.reject', 'throttle:15,1'])->name('payouts.reject');
+    Route::get('/payouts/export', [PayoutManagementController::class, 'export'])->middleware('permission:payouts.view')->name('payouts.export');
+    Route::get('/payouts/{id}', [PayoutManagementController::class, 'show'])->whereNumber('id')->middleware('permission:payouts.view')->name('payouts.show');
+    Route::get('/payouts/{id}/proof', [PayoutManagementController::class, 'downloadProof'])->whereNumber('id')->middleware('permission:payouts.view')->name('payouts.proof');
+    Route::post('/payouts/{id}/process', [PayoutManagementController::class, 'startProcessing'])->whereNumber('id')->middleware(['permission:payouts.approve', 'throttle:15,1'])->name('payouts.process');
+    Route::post('/payouts/{id}/hold', [PayoutManagementController::class, 'hold'])->whereNumber('id')->middleware(['permission:payouts.reject', 'throttle:15,1'])->name('payouts.hold');
+    Route::post('/payouts/{id}/complete', [PayoutManagementController::class, 'complete'])->whereNumber('id')->middleware(['permission:payouts.approve', 'throttle:15,1'])->name('payouts.complete');
+    Route::post('/payouts/{id}/approve', [PayoutManagementController::class, 'approve'])->whereNumber('id')->middleware(['permission:payouts.approve', 'throttle:15,1'])->name('payouts.approve');
+    Route::post('/payouts/{id}/reject', [PayoutManagementController::class, 'reject'])->whereNumber('id')->middleware(['permission:payouts.reject', 'throttle:15,1'])->name('payouts.reject');
 
     // Manajemen Produk
     Route::get('/products', [ProductManagementController::class, 'index'])->middleware('permission:products.view')->name('products.index');

@@ -99,9 +99,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::get('/', [PayoutController::class, 'index'])->name('index');
         Route::get('/withdraw', [PayoutController::class, 'showWithdrawForm'])->name('withdraw');
         Route::post('/withdraw', [PayoutController::class, 'processWithdrawal'])->middleware('throttle:6,1')->name('withdraw.process');
-        Route::get('/history', [PayoutController::class, 'showPayoutHistory'])->name('history');
         Route::get('/method', [PayoutController::class, 'showPayoutMethodForm'])->name('method');
         Route::post('/method', [PayoutController::class, 'savePayoutMethod'])->name('method.save');
+        Route::get('/{id}', [PayoutController::class, 'show'])->whereNumber('id')->name('show');
+        Route::get('/{id}/proof', [PayoutController::class, 'downloadProof'])->whereNumber('id')->name('proof');
+        Route::post('/{id}/cancel', [PayoutController::class, 'cancel'])->whereNumber('id')->middleware('throttle:10,1')->name('cancel');
     });
 
     // Statistics

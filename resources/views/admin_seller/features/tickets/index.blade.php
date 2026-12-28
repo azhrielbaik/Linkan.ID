@@ -131,23 +131,29 @@
             <div class="ticket-modal-body">
                 <div class="ticket-form-group">
                     <label for="category">Category <span style="color: #ef4444;">*</span></label>
+                    @php
+                        $prefillCategory = old('category', request('category', ''));
+                        $prefillPayoutCode = trim((string) request('payout_code', ''));
+                        $prefillSubject = old('subject', $prefillPayoutCode !== '' ? "Pertanyaan Payout {$prefillPayoutCode}" : '');
+                        $prefillMessage = old('message', $prefillPayoutCode !== '' ? "Halo Admin, saya ingin menanyakan status/detail penarikan dana dengan kode {$prefillPayoutCode}." : '');
+                    @endphp
                     <select name="category" id="category" class="ticket-form-control" required>
                         <option value="">-- Select Category --</option>
-                        <option value="payout">Payments & Payout</option>
-                        <option value="product">Digital Products</option>
-                        <option value="account">Account & Security</option>
-                        <option value="general">General Issue</option>
+                        <option value="payout" {{ $prefillCategory === 'payout' ? 'selected' : '' }}>Payments & Payout</option>
+                        <option value="product" {{ $prefillCategory === 'product' ? 'selected' : '' }}>Digital Products</option>
+                        <option value="account" {{ $prefillCategory === 'account' ? 'selected' : '' }}>Account & Security</option>
+                        <option value="general" {{ $prefillCategory === 'general' ? 'selected' : '' }}>General Issue</option>
                     </select>
                 </div>
 
                 <div class="ticket-form-group">
                     <label for="subject">Issue Title <span style="color: #ef4444;">*</span></label>
-                    <input type="text" name="subject" id="subject" class="ticket-form-control" placeholder="E.g. Payment gateway fails..." required>
+                    <input type="text" name="subject" id="subject" class="ticket-form-control" placeholder="E.g. Payment gateway fails..." value="{{ $prefillSubject }}" required>
                 </div>
 
                 <div class="ticket-form-group">
                     <label for="message">Detailed Description <span style="color: #ef4444;">*</span></label>
-                    <textarea name="message" id="message" rows="5" class="ticket-form-control" placeholder="Describe the issue in detail..." required></textarea>
+                    <textarea name="message" id="message" rows="5" class="ticket-form-control" placeholder="Describe the issue in detail..." required>{{ $prefillMessage }}</textarea>
                 </div>
 
                 <div class="ticket-form-group" style="margin-bottom: 0;">
@@ -213,5 +219,9 @@
             closeCreateTicketModal();
         }
     });
+
+    @if(request()->filled('payout_code') && ! ($activeTicket ?? null))
+        document.addEventListener('DOMContentLoaded', openCreateTicketModal);
+    @endif
 </script>
 @endpush

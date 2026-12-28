@@ -120,7 +120,6 @@
         <div class="lg:col-span-2 bg-white rounded-xl payout-card-border overflow-hidden">
             <div class="px-6 py-5 flex items-center justify-between" style="border-bottom: 1px solid #cbd5e1;">
                 <h2 class="text-lg font-bold text-slate-900">Recent Payouts</h2>
-                <a href="{{ route('admin.payout.history') }}" class="text-sm font-semibold text-[#ED842C] hover:text-[#d67322]">View All</a>
             </div>
             
             <div class="overflow-x-auto">
@@ -136,34 +135,44 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($history as $item)
-                        <tr class="hover:bg-slate-50/50 transition-colors">
+                        @php
+                            $statusClass = match ($item->status) {
+                                'completed', 'approved' => 'bg-emerald-100 text-emerald-800',
+                                'processing' => 'bg-blue-100 text-blue-800',
+                                'on_hold', 'hold' => 'bg-orange-100 text-orange-800',
+                                'cancelled' => 'bg-slate-100 text-slate-700',
+                                'rejected', 'failed' => 'bg-red-100 text-red-800',
+                                default => 'bg-amber-100 text-amber-800',
+                            };
+                            $statusLabel = match ($item->status) {
+                                'completed', 'approved' => 'Paid',
+                                'processing' => 'Processing',
+                                'on_hold', 'hold' => 'On Hold',
+                                'cancelled' => 'Cancelled',
+                                'rejected', 'failed' => 'Rejected',
+                                default => 'Pending',
+                            };
+                        @endphp
+                        <tr class="hover:bg-slate-50/50 transition-colors cursor-pointer" onclick="window.location.href='{{ route('admin.payout.show', $item->id) }}'">
                             <td class="px-6 py-4 text-sm font-medium text-slate-900">
                                 {{ \Carbon\Carbon::parse($item->created_at)->format('M d, Y') }}
                             </td>
                             <td class="px-6 py-4 text-sm text-slate-500">
-                                #{{ str_pad($item->id, 5, '0', STR_PAD_LEFT) }}
+                                <a href="{{ route('admin.payout.show', $item->id) }}" class="font-semibold text-slate-700 hover:text-[#ED842C] no-underline">
+                                    {{ $item->payout_code ?? ('#' . str_pad($item->id, 5, '0', STR_PAD_LEFT)) }}
+                                </a>
                             </td>
                             <td class="px-6 py-4 text-sm font-bold text-slate-900">
                                 Rp {{ number_format($item->amount, 0, ',', '.') }}
                             </td>
                             <td class="px-6 py-4 text-sm text-slate-500">
-                                {{ $item->method }}<br>
+                                {{ $item->method }}{{ !empty($item->bank_name) ? ' (' . $item->bank_name . ')' : '' }}<br>
                                 <span class="text-xs opacity-80">...{{ substr($item->account_number, -4) }}</span>
                             </td>
                             <td class="px-6 py-4 text-right">
-                                @if($item->status === 'completed' || $item->status === 'approved')
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                                        Paid
-                                    </span>
-                                @elseif($item->status === 'pending')
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                                        Pending
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                        {{ ucfirst($item->status) }}
-                                    </span>
-                                @endif
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $statusClass }}">
+                                    {{ $statusLabel }}
+                                </span>
                             </td>
                         </tr>
                         @empty
@@ -177,8 +186,11 @@
                 </table>
             </div>
             
-            <div class="px-6 py-4 text-xs text-slate-500 bg-slate-50" style="border-top: 1px solid #cbd5e1;">
-                Showing {{ $history->count() }} most recent payout(s)
+            <div class="px-6 py-4 text-xs text-slate-500 bg-slate-50 flex flex-wrap items-center justify-between gap-3" style="border-top: 1px solid #cbd5e1;">
+                <span>Showing {{ $history->count() }} of {{ $history->total() }} payout(s)</span>
+                @if($history->hasPages())
+                    <div>{{ $history->links() }}</div>
+                @endif
             </div>
         </div>
 
@@ -224,6 +236,11 @@
                         <a href="{{ route('admin.payout.withdraw') }}" class="block w-full py-3.5 px-4 bg-[#ED842C] hover:bg-[#d67322] text-white font-bold text-center rounded-full transition-colors no-underline">
                             Withdraw Now
                         </a>
+                        @if(!$payoutDetail)
+                            <p class="text-xs text-slate-500 text-center mt-3 mb-0">
+                                Metode penarikan dapat langsung dipilih di halaman penarikan.
+                            </p>
+                        @endif
                     @endif
                 </div>
             </div>

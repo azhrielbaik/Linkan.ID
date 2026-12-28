@@ -1,3 +1,9 @@
+.dashboard-withdraw-page {
+    display: flex;
+    justify-content: center;
+    padding: 12px 0 36px;
+}
+
 .dashboard-withdraw-page .withdraw-card {
     background-color: #fff;
     padding: 32px;
@@ -5,58 +11,233 @@
     border: 1px solid #E2E8F0;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
     width: 100%;
-    max-width: 440px;
+    max-width: 520px;
+}
+
+.dashboard-withdraw-page .withdraw-header {
     text-align: center;
+    margin-bottom: 22px;
 }
 
 .dashboard-withdraw-page .withdraw-card h2 {
-    margin-bottom: 12px;
-    color: #1E50D8;
+    margin: 0 0 8px;
+    color: #0F172A;
     font-weight: 800;
     font-size: 22px;
 }
 
-.dashboard-withdraw-page .withdraw-card p {
+.dashboard-withdraw-page .withdraw-subtitle {
     color: #64748B;
-    margin-bottom: 25px;
+    margin: 0;
     font-size: 14px;
 }
 
+.dashboard-withdraw-page .withdraw-balance-value {
+    color: #EA580C;
+    font-weight: 800;
+}
+
 .dashboard-withdraw-page .form-group {
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     text-align: left;
 }
 
 .dashboard-withdraw-page .form-group label {
     display: block;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
     font-weight: 600;
     color: #334155;
-    font-size: 14px;
+    font-size: 13.5px;
 }
 
-.dashboard-withdraw-page .form-group input[type="number"],
-.dashboard-withdraw-page .form-group input[type="text"] {
+.dashboard-withdraw-page .payout-required {
+    color: #DC2626;
+}
+
+.dashboard-withdraw-page .form-control {
     width: 100%;
-    padding: 12px 16px;
+    padding: 12px 14px;
     border: 1.5px solid #E2E8F0;
     border-radius: 10px;
-    font-size: 15px;
+    font-size: 14.5px;
+    color: #0F172A;
+    background-color: #FFFFFF;
     box-sizing: border-box;
     outline: none;
     font-family: inherit;
-    transition: all 0.2s;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.dashboard-withdraw-page .form-group input:focus {
-    border-color: #5A5BF1;
-    box-shadow: 0 0 0 3px rgba(90, 91, 241, 0.12);
+.dashboard-withdraw-page .form-control:focus {
+    border-color: #ED842C;
+    box-shadow: 0 0 0 3px rgba(237, 132, 44, 0.16);
 }
 
-.dashboard-withdraw-page .form-actions button {
-    background-color: #5A5BF1;
-    color: white;
-    padding: 13px 25px;
+.dashboard-withdraw-page .payout-hint {
+    display: block;
+    color: #64748B;
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.dashboard-withdraw-page .quick-amount-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.dashboard-withdraw-page .quick-amount-btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.dashboard-withdraw-page .quick-amount-btn:hover {
+    border-color: #ED842C;
+    color: #EA580C;
+    background: #FFF7ED;
+}
+
+.dashboard-withdraw-page .saved-method-box {
+    border: 1.5px solid #E2E8F0;
+    background: #F8FAFC;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.dashboard-withdraw-page .saved-method-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.dashboard-withdraw-page .saved-method-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #FFF7ED;
+    color: #EA580C;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.dashboard-withdraw-page .saved-method-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0F172A;
+}
+
+.dashboard-withdraw-page .saved-method-meta {
+    font-size: 12.5px;
+    color: #64748B;
+    word-break: break-word;
+}
+
+.dashboard-withdraw-page .saved-method-change {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #EA580C;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dashboard-withdraw-page .saved-method-change:hover {
+    text-decoration: underline;
+}
+
+.dashboard-withdraw-page .payout-notice {
+    background: #FFF7ED;
+    border: 1px solid #FED7AA;
+    color: #9A3412;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-bottom: 18px;
+    line-height: 1.5;
+}
+
+.dashboard-withdraw-page .payout-estimate-box {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    font-size: 13.5px;
+}
+
+.dashboard-withdraw-page .estimate-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    color: #475569;
+}
+
+.dashboard-withdraw-page .estimate-row:last-child {
+    margin-bottom: 0;
+    padding-top: 8px;
+    border-top: 1px dashed #CBD5E1;
+    color: #0F172A;
+    font-weight: 800;
+    font-size: 14.5px;
+}
+
+.dashboard-withdraw-page .estimate-fee {
+    color: #DC2626;
+    font-weight: 600;
+}
+
+.dashboard-withdraw-page .password-input-wrap {
+    position: relative;
+}
+
+.dashboard-withdraw-page .password-input-wrap .form-control {
+    padding-right: 44px;
+}
+
+.dashboard-withdraw-page .payout-password-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: #64748B;
+    cursor: pointer;
+    padding: 6px;
+    font-size: 15px;
+}
+
+.dashboard-withdraw-page .payout-password-toggle:hover {
+    color: #0F172A;
+}
+
+.dashboard-withdraw-page .form-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.dashboard-withdraw-page .btn-submit {
+    background-color: #ED842C;
+    color: #FFFFFF;
+    padding: 13px 20px;
     border: none;
     border-radius: 10px;
     cursor: pointer;
@@ -64,22 +245,35 @@
     font-weight: 700;
     transition: all 0.2s ease;
     width: 100%;
-    box-shadow: 0 4px 12px rgba(90, 91, 241, 0.25);
+    box-shadow: 0 4px 12px rgba(237, 132, 44, 0.28);
 }
 
-.dashboard-withdraw-page .form-actions button:hover {
-    background-color: #4849E8;
+.dashboard-withdraw-page .btn-submit:hover:not(:disabled) {
+    background-color: #D9721D;
     transform: translateY(-1px);
 }
 
-.dashboard-withdraw-page .form-actions .btn-cancel {
-    background-color: #F1F5F9;
-    color: #475569;
-    margin-top: 10px;
+.dashboard-withdraw-page .btn-submit:disabled {
+    background-color: #CBD5E1;
+    color: #64748B;
+    cursor: not-allowed;
     box-shadow: none;
 }
 
-.dashboard-withdraw-page .form-actions .btn-cancel:hover {
+.dashboard-withdraw-page .btn-cancel {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    background-color: #F1F5F9;
+    color: #475569;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background-color 0.2s;
+}
+
+.dashboard-withdraw-page .btn-cancel:hover {
     background-color: #E2E8F0;
 }
 
@@ -88,8 +282,52 @@
     color: #991B1B;
     border: 1px solid #FEE2E2;
     padding: 12px 16px;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     border-radius: 10px;
     text-align: left;
     font-size: 13.5px;
+}
+
+.dashboard-withdraw-page .alert-danger ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+html.dark .dashboard-withdraw-page .withdraw-card {
+    background-color: #1C212E;
+    border-color: #2A3241;
+}
+
+html.dark .dashboard-withdraw-page .withdraw-card h2,
+html.dark .dashboard-withdraw-page .saved-method-title,
+html.dark .dashboard-withdraw-page .estimate-row:last-child {
+    color: #F1F5F9;
+}
+
+html.dark .dashboard-withdraw-page .form-group label,
+html.dark .dashboard-withdraw-page .estimate-row {
+    color: #CBD5E1;
+}
+
+html.dark .dashboard-withdraw-page .form-control {
+    background-color: #0F131C;
+    border-color: #2A3241;
+    color: #F1F5F9;
+}
+
+html.dark .dashboard-withdraw-page .saved-method-box,
+html.dark .dashboard-withdraw-page .payout-estimate-box {
+    background-color: #141824;
+    border-color: #2A3241;
+}
+
+html.dark .dashboard-withdraw-page .quick-amount-btn {
+    background-color: #141824;
+    border-color: #2A3241;
+    color: #CBD5E1;
+}
+
+html.dark .dashboard-withdraw-page .btn-cancel {
+    background-color: #2A3241;
+    color: #E2E8F0;
 }
