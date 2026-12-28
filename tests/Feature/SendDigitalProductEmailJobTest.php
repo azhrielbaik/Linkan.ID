@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendDigitalProductEmailJob;
+use App\Mail\SendDigitalProductMail;
 use App\Models\DigitalProduct;
 use App\Models\Transaction;
 use App\Models\User;
@@ -96,5 +97,67 @@ class SendDigitalProductEmailJobTest extends TestCase
         $job->setJob($queueJob);
         $job->handle();
     }
-}
 
+    public function test_mail_uses_cloudflare_tunnel_origin_for_download_review_and_dispute_links(): void
+    {
+        $uploadProduct = DigitalProduct::withoutEvents(function () {
+            return DigitalProduct::create([
+                'user_id' => $this->product->user_id,
+                'title' => 'Panduan Desain',
+                'price' => 75000,
+                'description' => 'E-book PDF lengkap',
+                'platform_type' => 'upload',
+                'platform_file' => 'digital_products/panduan desain.pdf',
+                'deliverable_type' => 'upload',
+                'deliverable_url' => 'digital_products/panduan desain.pdf',
+                'button_text' => 'buy_now',
+            ]);
+        });
+
+        $origin = 'https://random-tunnel-123.trycloudflare.com/';
+        $mail = new SendDigitalProductMail($uploadProduct, 'Budi', $this->transaction, $origin);
+
+        $this->assertSame(
+            'https://random-tunnel-123.trycloudflare.com/storage/digital_products/panduan%20desain.pdf',
+            $mail->downloadLink
+        );
+        $this->assertStringStartsWith(
+            'https://random-tunnel-123.trycloudflare.com/id/review/',
+            $mail->reviewUrl
+        );
+        $this->assertSame(
+            'https://random-tunnel-123.trycloudflare.com/id/bantuan/sengketa',
+            $mail->disputeUrl
+        );
+
+        $html = $mail->render();
+        $this->assertStringContainsString('https://random-tunnel-123.trycloudflare.com/storage/digital_products/panduan%20desain.pdf', $html);
+        $this->assertStringNotContainsString('http://linkan.gov/storage/', $html);
+    }
+
+    public function test_normalize_base_url_rejects_unsafe_or_malformed_origins(): void
+    {
+        $this->assertNull(SendDigitalProductMail::normalizeBaseUrl('javascript:alert(1)'));
+        $this->assertNull(SendDigitalProductMail::normalizeBaseUrl('https://evil.test/steal'));
+        $this->assertNull(SendDigitalProductMail::normalizeBaseUrl('https://user:pass@evil.test'));
+        $this->assertNull(SendDigitalProductMail::normalizeBaseUrl('https://evil.test?a=1'));
+        $this->assertSame(
+            'https://abc-xyz.trycloudflare.com',
+            SendDigitalProductMail::normalizeBaseUrl('https://abc-xyz.trycloudflare.com/')
+        );
+    }
+
+    public function test_job_passes_origin_to_mailable(): void
+    {
+        Mail::fake();
+
+        $origin = 'https://checkout-demo.trycloudflare.com';
+        $job = new SendDigitalProductEmailJob($this->product, $this->transaction, $origin);
+        $job->handle();
+
+        Mail::assertSent(SendDigitalProductMail::class, function (SendDigitalProductMail $mail) use ($origin) {
+            return $mail->baseUrl === $origin
+                && $mail->disputeUrl === $origin.'/id/bantuan/sengketa';
+        });
+    }
+}

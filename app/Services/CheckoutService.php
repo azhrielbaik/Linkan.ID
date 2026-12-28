@@ -10,6 +10,7 @@ use App\Mail\SendDigitalProductMail;
 use App\Models\DigitalProduct;
 use App\Models\ProductStockLog;
 use App\Models\Transaction;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -18,6 +19,22 @@ use Midtrans\Snap;
 
 class CheckoutService
 {
+    private const CHECKOUT_ORIGIN_CACHE_PREFIX = 'checkout_origin:';
+
+    private function resolveRequestOrigin(): ?string
+    {
+        if (app()->runningInConsole() || ! app()->bound('request')) {
+            return null;
+        }
+
+        $request = request();
+        if (! $request) {
+            return null;
+        }
+
+        return SendDigitalProductMail::normalizeBaseUrl($request->getSchemeAndHttpHost());
+    }
+
     /**
      * Generate Midtrans Snap Token for checkout
      */
@@ -149,6 +166,11 @@ class CheckoutService
                 'transaction_id' => $transaction->id,
             ]);
 
+            $checkoutOrigin = $this->resolveRequestOrigin();
+            if ($checkoutOrigin !== null) {
+                Cache::put(self::CHECKOUT_ORIGIN_CACHE_PREFIX.$data['order_id'], $checkoutOrigin, now()->addDays(2));
+            }
+
             // Hanya kurangi stok & kirim email jika transaksi otomatis sukses (misal: produk gratis)
             if ($status === TransactionStatus::SUCCESS && ! $alreadySucceeded) {
                 $product = DigitalProduct::whereKey($data['product_id'])->lockForUpdate()->first();
@@ -156,7 +178,7 @@ class CheckoutService
                     $wasOutOfStock = $product->isOutOfStock();
                     $this->decrementStockAndLog($product, (int) $data['qty'], (string) $data['order_id']);
                     $this->notifyIfStockExhausted($product, $wasOutOfStock);
-                    SendDigitalProductEmailJob::dispatch($product, $transaction)->afterCommit();
+                    SendDigitalProductEmailJob::dispatch($product, $transaction, $checkoutOrigin)->afterCommit();
                 }
             }
 
@@ -328,8 +350,10 @@ class CheckoutService
                         ->lockForUpdate()
                         ->increment('balance', $trx->total_price);
 
+                    $checkoutOrigin = Cache::get(self::CHECKOUT_ORIGIN_CACHE_PREFIX.$orderId) ?? $this->resolveRequestOrigin();
+
                     // Kirim email produk digital secara asynchronous setelah transaksi database commit
-                    SendDigitalProductEmailJob::dispatch($product, $trx)->afterCommit();
+                    SendDigitalProductEmailJob::dispatch($product, $trx, is_string($checkoutOrigin) ? $checkoutOrigin : null)->afterCommit();
                 }
             } elseif ($transactionStatus === MidtransStatus::CANCEL || $transactionStatus === MidtransStatus::DENY || $transactionStatus === MidtransStatus::EXPIRE) {
                 $trx->status = TransactionStatus::FAILED;

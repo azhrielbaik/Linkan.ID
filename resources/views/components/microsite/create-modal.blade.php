@@ -140,7 +140,7 @@
                         
                         <div class="form-field-item card-title-row">
                             <label class="field-label">{{ __('admin.microsite_title_label') }} <span class="required-asterisk">*</span></label>
-                            <input type="text" name="title" id="micrositeNameInput" class="form-control-input" placeholder="{{ __('admin.microsite_title_placeholder') }}" value="{{ old('title', Auth::user()->name) }}" required>
+                            <input type="text" name="title" id="micrositeNameInput" class="form-control-input" placeholder="{{ __('admin.microsite_title_placeholder') }}" value="{{ old('title', '') }}" required>
                         </div>
 
                         <div class="form-field-item form-field-margin">
@@ -238,6 +238,7 @@
             isManuallyEdited = false;
             aliasAvailable = false;
             lastCheckedAlias = '';
+            if (nameInput) nameInput.value = '';
             aliasInput.value = '';
             setAliasFeedback('idle', '');
         }
